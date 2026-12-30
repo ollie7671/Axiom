@@ -16,6 +16,15 @@
     jmp near sfx
 %endif
 
+    pad TEXT_RVA+96
+    jmp near camera
+    pad TEXT_RVA+112
+    jmp near rotate
+    pad TEXT_RVA+128
+    jmp near fog
+    pad TEXT_RVA+144
+    jmp near mesh
+
 %define digits   (PRIVATE+192)
 %define keys     (SYSTEM+4)
 %define pressed  (SYSTEM+8)

@@ -18,12 +18,12 @@ fc.exe build\axiom.exe build\stage2.exe || goto fail
 for %%G in (pack unpack replay) do (
     build\stage2.exe build\%%G.axg build\%%G.exe || goto fail
 )
-for %%G in (start sunfall rally box) do (
+for %%G in (start skytrail sunfall rally box) do (
     build\pack.exe examples\%%G.ax build\%%G.axg || goto fail
     build\axiom.exe build\%%G.axg build\%%G.exe || goto fail
 )
 build\box.exe examples\size.txt build\box.obj || goto fail
-echo Built and checked the compiler. Play build\sunfall.exe or build\rally.exe.
+echo Built and checked the compiler. Play build\skytrail.exe, build\sunfall.exe or build\rally.exe.
 popd
 exit /b 0
 :fail

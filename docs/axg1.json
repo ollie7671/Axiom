@@ -7,9 +7,16 @@
   "limits": {"nodes": 65535, "payload": 4194304, "stateSlots": 4096, "scratch": 1048576, "file": 8388608, "nesting": 64},
   "zeroEdge": 0,
   "firstNode": 1,
-  "field": {"game": ["tick", "held", "pressed", "released"], "tool": ["fileBytes"]},
+  "field": {"game": ["tick", "held", "pressed", "released", "fps"], "tool": ["fileBytes"]},
   "input": {"left": 1, "right": 2, "up": 4, "down": 8, "action": 16, "pause": 32, "secondary": 64, "mute": 128},
   "game": {"width": 480, "height": 270, "ticksPerSecond": 60},
+  "mesh": {
+    "header": ["vertices:u32", "triangles:u32"],
+    "vertex": ["x:i32", "y:i32", "z:i32"],
+    "triangle": ["a:u32", "b:u32", "c:u32", "rgb:u32"],
+    "indexBase": 0, "nearZ": 8, "maxVertices": 4096, "maxTriangles": 8192,
+    "scalePercent": [1, 4096], "focalPixels": [1, 4096]
+  },
   "operations": {
     "const": {"id": 1, "edges": [], "value": true, "profile": "both", "immediate": "u32"},
     "get": {"id": 2, "edges": [], "value": true, "profile": "both", "immediate": "slot"},
@@ -54,6 +61,10 @@
     "sprite": {"id": 41, "edges": ["x", "y", "scale", "offset"], "value": false, "profile": "game"},
     "text": {"id": 42, "edges": ["x", "y", "scale", "rgb", "offset"], "value": false, "profile": "game"},
     "number": {"id": 43, "edges": ["x", "y", "scale", "rgb", "number"], "value": false, "profile": "game"},
-    "sfx": {"id": 44, "edges": ["startHz", "endHz", "ms", "volume"], "value": false, "profile": "game"}
+    "sfx": {"id": 44, "edges": ["startHz", "endHz", "ms", "volume"], "value": false, "profile": "game"},
+    "camera": {"id": 45, "edges": ["x", "y", "z", "focal", "horizon"], "value": false, "profile": "game"},
+    "rotate": {"id": 46, "edges": ["yaw", "pitch", "roll"], "value": false, "profile": "game"},
+    "fog": {"id": 47, "edges": ["rgb", "start", "end"], "value": false, "profile": "game"},
+    "mesh": {"id": 48, "edges": ["offset", "x", "y", "z", "scale"], "value": false, "profile": "game"}
   }
 }

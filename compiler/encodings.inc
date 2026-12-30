@@ -79,6 +79,10 @@ table:
     row text,  5,0,GAMES
     row number,5,0,GAMES
     row sfx,   4,0,GAMES
+    row camera,5,0,GAMES
+    row rotate,3,0,GAMES
+    row fog,   3,0,GAMES
+    row mesh,  5,0,GAMES
 ; Per-operand machine prefixes for load [r15+disp32] or load immediate.
 %ifndef SCHEMA_ONLY
 arguments:

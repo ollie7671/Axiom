@@ -7,6 +7,10 @@
 %define previous (PRIVATE+176)
 %define debt     (PRIVATE+184)
 %define quit     (PRIVATE+212)
+%define fpsEpoch (PRIVATE+224)
+%define frames   (PRIVATE+232)
+%define sample   (PRIVATE+240)
+%define fps      (SYSTEM+16)
 %define style    0x00cf0000
 
 pad ENTRY_RVA
@@ -138,6 +142,7 @@ entry:
     je .input
     mov qword [r15+debt],0
     call present
+    call reset_meter
     mov ecx,45
     call [Sleep]
     lea rcx,[r15+previous]
@@ -177,6 +182,9 @@ entry:
     cmp [r15+debt],rax
     jae .tick
     call present
+    test eax,eax
+    jz .pump
+    call count_present
     jmp .pump
 .exit:
     mov ecx,1
@@ -201,9 +209,47 @@ window_proc:
 .default:
     jmp [DefWindowProcW]
 
-; Full client drawing, centred with black bars. Preserve the graph's bases.
+; The meter samples successful foreground presentations, not logic ticks.
+; A stalled frame counts once even if four simulation ticks ran before it.
+reset_meter:
+    mov qword [r15+fpsEpoch],0
+    mov qword [r15+frames],0
+    mov dword [r15+fps],0
+    ret
+
+count_present:
+    sub rsp,40
+    lea rcx,[r15+sample]
+    call [QueryPerformanceCounter]
+    mov r8,[r15+sample]
+    mov rcx,[r15+fpsEpoch]
+    test rcx,rcx
+    jz .begin
+    inc qword [r15+frames]
+    mov r9,r8
+    sub r9,rcx
+    lea rcx,[r9+r9]
+    cmp rcx,[r15+freq]               ; half-second sample window
+    jb .done
+    mov rax,[r15+frames]
+    imul rax,[r15+freq]
+    mov rcx,r9
+    shr rcx,1
+    add rax,rcx                      ; round to nearest integer
+    xor edx,edx
+    div r9
+    mov [r15+fps],eax
+.begin:
+    mov [r15+fpsEpoch],r8
+    mov qword [r15+frames],0
+.done:
+    add rsp,40
+    ret
+
+; Full client drawing, centred with black bars. EAX reports blit success.
 present:
     sub rsp,120
+    mov dword [rsp+104],0
     mov rcx,[r15+window]
     lea rdx,[r15+area]
     call [GetClientRect]
@@ -264,10 +310,13 @@ present:
     mov qword [rsp+88],0
     mov qword [rsp+96],0x00cc0020   ; SRCCOPY
     call [StretchDIBits]
+    test eax,eax
+    setg byte [rsp+104]
     mov rcx,[r15+window]
     mov rdx,rbx
     call [ReleaseDC]
 .return:
+    mov eax,[rsp+104]
     add rsp,120
     ret
 

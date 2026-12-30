@@ -1,0 +1,29 @@
+SKYTRAIL    /    LANTERN ISLES
+An AXIOM flight game for Windows 10 and 11, x64
+
+Extract the ZIP and open skytrail.exe. No installer or network access is
+needed. The executable is unsigned. The game runs in a resizable window.
+
+  Space            Start or fly again
+  WASD or arrows   Steer in two directions at once
+  Hold Space       Boost after releasing the launch key
+  P                Pause or resume
+  X                Restart while paused
+  M                Toggle sound effects
+  Esc              Quit
+
+Fly through all 20 rings. Steer the small sight into the next ring. It
+turns mint when holding a straight line will score. Your wings can overlap
+the rim. If the centre of a ring goes off screen, follow the yellow arrow.
+
+The strip under your score tracks each ring. Gold means a hit, red means
+a miss. Each hit earns 100 points. Each previous consecutive hit adds 10,
+up to a 50-point streak bonus. Full boost adds another 50 per ring.
+The top possible score is 3,850. Your best lasts until you close the game.
+
+The live FPS counter is in the upper right. It shows dashes for the first
+half second while it takes a sample. The player targets 60 frames/second.
+
+The source folder contains the full game listing, including its 3D models.
+Use the AXIOM game kit to edit or rebuild it.
+https://github.com/ollie7671/Axiom

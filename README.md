@@ -2,15 +2,19 @@
 
 **A graph language for making native Windows games.** An agent can write the binary graph directly, change one node at a time and replay the game to see what changed. AXIOM compiles that graph into a standalone x86-64 Windows executable.
 
-[**Download the Windows game kit**](https://raw.githubusercontent.com/ollie7671/Axiom/68b922ae1cd68eca9bd9853a1930913d0ec7e619/AXIOM-Game-Kit-win64.zip) · [Make your first game](docs/guide.md) · [Graph specification](docs/axg1.md) · [Build from source](docs/build.md)
+[**Download Skytrail for Windows x64**](https://raw.githubusercontent.com/ollie7671/Axiom/d8045da9579b0c5c9d1efc83e97c316600eb5785/Skytrail-Windows-x64.zip) · [Full game kit](https://raw.githubusercontent.com/ollie7671/Axiom/d8045da9579b0c5c9d1efc83e97c316600eb5785/AXIOM-Game-Kit-win64.zip) · [Checksums](https://raw.githubusercontent.com/ollie7671/Axiom/d8045da9579b0c5c9d1efc83e97c316600eb5785/SHA256SUMS) · [Build from source](docs/build.md)
 
-<img src="docs/sunfall.gif" width="800" alt="Sunfall, an AXIOM game. A small ship fires through waves of drones above a striped sunset.">
+<img src="docs/skytrail.gif" width="800" alt="Skytrail, a 3D AXIOM game. A red plane banks through gold rings over islands, with a live FPS counter in the top right.">
 
-*Sunfall runs from a single [game graph listing](examples/sunfall.ax). The clip shows frames drawn by the native replay runner.*
+### Skytrail · Lantern Isles
+
+Extract the ZIP, open **skytrail.exe** and press **Space**. Fly through 20 rings before sunset. Steer with **WASD** or the **arrow keys**. The small sight turns mint when you're lined up. Hold **Space** to boost for extra points. **P** pauses the flight, **X** restarts while paused and **Esc** quits.
+
+The clip shows the native Windows game running under Wine. Its FPS counter measures foreground frame submissions. The recording plays at 12 frames per second. [See how scoring works](docs/guide.md#fly-skytrail) or [edit the course](examples/skytrail.ax).
 
 ## Play on Windows
 
-Extract the kit on an x64 Windows 10 or 11 PC. The games work offline and need no installer or AI service. This is an experimental, unsigned build.
+The full kit includes Skytrail, the games below and the compiler. Extract it on an x64 Windows 10 or 11 PC. The games work offline and need no installer or AI service. This is an experimental, unsigned build.
 
 | Open | Play |
 | --- | --- |
@@ -18,7 +22,16 @@ Extract the kit on an x64 Windows 10 or 11 PC. The games work offline and need n
 | **rally.exe** | Press **Space** to serve. Move with **W/S** or the arrows. Aim with the edge of the paddle. First to five wins. |
 | **start.exe** | Move a square with **A/D**. Change its colour or movement speed in [23 lines of AXIOM](examples/start.ax). |
 
-**M** toggles effects in Sunfall and Rally. **Esc** exits. The kit also includes [a box generator](examples/box.ax) that turns three dimensions into a Wavefront OBJ mesh.
+**M** toggles effects in Skytrail, Sunfall and Rally. **Esc** exits. The kit also includes [a box generator](examples/box.ax) that turns three dimensions into a Wavefront OBJ mesh.
+
+<details>
+<summary>Watch Sunfall in the replay runner</summary>
+
+<img src="docs/sunfall.gif" width="640" alt="A small ship fires through waves of drones above a striped sunset.">
+
+[Sunfall source](examples/sunfall.ax)
+
+</details>
 
 ## Make a change
 
@@ -33,6 +46,8 @@ mygame.exe
 
 Try changing `mul step axis 3` to `mul step axis 6`. This doubles the movement speed. Share just `mygame.exe` to play it on another Windows PC.
 
+For a short 3D example, try the [spinning octahedron](docs/axg1.md#3d-drawing). The [game guide](docs/guide.md) walks through modifying Skytrail, replaying a run and generating an OBJ.
+
 ## For agents
 
 The canonical format is [AXG1](docs/axg1.json). A record has a 16-bit opcode, up to five references to earlier results and a 32-bit immediate. Every record is 16 bytes. A compiler error identifies the offending node in JSON. The text listing is an optional way to exchange and review the graph.
@@ -44,11 +59,11 @@ The canonical format is [AXG1](docs/axg1.json). A record has a 16-bit opcode, up
 | `replay.exe` | Compile a game with a headless host for screenshots, state traces and timing samples |
 | `rebuild.cmd` | Recompile the compiler and tools from graphs, compare them with the originals and rebuild the examples |
 
-For a repeatable performance check, use the [recorded flight](examples/flight.keys) in the kit.
+For a repeatable performance check, use the [recorded Skytrail flight](examples/skytrail.keys) in the kit. It collects all 20 rings at full boost and scores 3,850.
 
 ```bat
-replay.exe graphs\sunfall.axg flight.exe
-flight.exe examples\flight.keys timings.csv
+replay.exe graphs\skytrail.axg flight.exe
+flight.exe examples\skytrail.keys timings.csv
 ```
 
 The replay measures game logic and software drawing. It excludes window presentation, audio and pacing. [The guide](docs/guide.md#replay-or-profile-a-game) explains how to inspect a frame or compare state after each tick.
@@ -57,7 +72,7 @@ The replay measures game logic and software drawing. It excludes window presenta
 
 The [compiler](compiler/axiom.asm) is itself an AXIOM graph. A small, handwritten [assembly interpreter](bootstrap/seed.inc) executes that graph once to build a native compiler. The native compiler then compiles the same graph. The build checks that both executables are identical. NASM serializes the initial graphs and assembles the Windows hosts and seed. An existing kit can rebuild its compiler without NASM.
 
-Today the compiler folds constant expressions, removes unused calculations and reuses adjacent results in a register. The player runs a single-threaded 60 Hz simulation, draws to a 480 × 270 CPU framebuffer and presents it with Windows GDI. Sound effects use Windows multimedia APIs. There is no bundled AI model, GPU renderer or claim of an FPS advantage.
+Today the compiler folds constant expressions, removes unused calculations and reuses adjacent results in a register. The player runs a single-threaded 60 Hz simulation, draws to a 480 × 270 CPU framebuffer and presents it with Windows GDI. Its [3D renderer](runtime/mesh.inc) supports perspective projection, mesh rotation, near-plane clipping, fog and depth testing. Sound effects use Windows multimedia APIs. There is no bundled AI model, GPU renderer or claim of an FPS advantage.
 
 For a source build, run `build.cmd` with NASM on Windows, or `./build.sh` with NASM and Wine on x86-64 Linux. The optional [integration tests](tests/verify.py) use Python only as an independent test driver. See [the bootstrap and verification guide](docs/build.md).
 

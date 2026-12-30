@@ -88,7 +88,7 @@ class Native(unittest.TestCase):
                 self.assertEqual(self.run_file(compiler, src), binary)
 
     def test_round_trip(self):
-        for name in ("axiom", "replay", "pack", "unpack", "sunfall", "rally", "box", "start"):
+        for name in ("axiom", "replay", "pack", "unpack", "skytrail", "sunfall", "rally", "box", "start"):
             with self.subTest(name=name):
                 axg = (BUILD / (name + ".axg")).read_bytes()
                 text = self.run_file("unpack", axg)
@@ -119,13 +119,13 @@ class Native(unittest.TestCase):
         self.run_file("axiom", graph(const, data=payload+b"x"), error=(12, 0))
 
     def test_pe(self):
-        for name in ("axiom", "sunfall", "rally", "box"):
+        for name in ("axiom", "skytrail", "sunfall", "rally", "box"):
             binary = (BUILD / (name + ".exe")).read_bytes()
             self.assertEqual(binary[:2], b"MZ")
             pe = u32(binary, 60)
             self.assertEqual(binary[pe:pe + 6], b"PE\0\0\x64\x86")
             self.assertEqual(binary[pe + 24:pe + 26], b"\x0b\x02")
-            self.assertEqual(binary[pe + 92], 2 if name in ("rally", "sunfall") else 3)
+            self.assertEqual(binary[pe + 92], 2 if name in ("rally", "sunfall", "skytrail") else 3)
             self.assertEqual(u32(binary, 0x1ac) + u32(binary, 0x1a8), len(binary))
             # Executable and writable regions must never overlap.
             for offset in range(0x148, 0x1e8, 40):
@@ -140,8 +140,9 @@ class Native(unittest.TestCase):
             (b"AXG1" + struct.pack("<III", 2, 1, 0) + const, 11, 0),
             (graph(), 12, 0), (graph(const)[:-1], 13, 0), (graph(const) + b"a", 13, 0),
             (graph(node(0)), 14, 1), (graph(node(65535)), 14, 1),
+            (graph(node(45)), 15, 1), (graph(node(48)), 15, 1),
             (graph(node(39)), 15, 1), (graph(node(33), game=True), 15, 1),
-            (graph(node(2, imm=4096)), 16, 1), (graph(node(4, imm=4), game=True), 16, 1),
+            (graph(node(2, imm=4096)), 16, 1), (graph(node(4, imm=5), game=True), 16, 1),
             (graph(node(5, imm=1)), 16, 1), (graph(node(1, 1)), 17, 1),
             (graph(node(5, 1, 0)), 18, 1), (graph(node(5, 65535)), 18, 1),
             (graph(node(3), node(5, 1)), 19, 2),
@@ -264,6 +265,103 @@ set 2 release
         self.assertEqual([r[:3] for r in struct.iter_unpack("<64I", trace)],
                          [(1, 1, 0), (3, 2, 0), (3, 0, 0), (2, 0, 1), (0, 0, 2)])
         self.run_file(exe, b"\x00", error=(5, 0))
+
+    def test_mesh_projection_and_depth(self):
+        # Identical projected centres at z=100 and 200. Draw each pair in
+        # opposite order, with the more distant triangle wider on screen.
+        listing = b"""game
+asset nearPlane
+words 3 1
+words -40 -40 0   40 -40 0   0 40 0
+words 0 1 2 0xe05a27
+asset farPlane
+words 3 1
+words -40 -40 0   40 -40 0   0 40 0
+words 2 1 0 0x204080
+clear 0x112233
+camera 10 12 18 100 135
+mesh nearPlane -70 12 118 100
+mesh farPlane -150 12 218 360
+mesh farPlane 170 12 218 360
+mesh nearPlane 90 12 118 100
+fog 0 100 200
+mesh farPlane 10 12 168 90
+sys fps 4
+set 0 fps
+"""
+        exe = self.compile(self.run_file("pack", listing), replay=True)
+        bmp = self.run_file(exe, bytes([0, 0]))
+        for x in (160, 320):
+            self.assertEqual(u32(bmp, 54 + (480*135 + x)*4), 0xe05a27)
+            self.assertEqual(u32(bmp, 54 + (480*135 + x + 27)*4), 0x204080)
+        self.assertEqual(u32(bmp, 54 + (480*135 + 240)*4), 0x102040)
+        self.assertEqual(u32(bmp, 54), 0x112233)
+        # The offline runner has no foreground frame submissions.
+        trace = self.run_file(exe, bytes([1] + [0]*72))
+        self.assertEqual({r[0] for r in struct.iter_unpack("<64I", trace)}, {0})
+
+    def test_mesh_rotation_clip_and_reset(self):
+        listing = b"""game
+asset blade
+words 3 1
+words 5 -6 0   27 -6 0   15 6 0
+words 0 1 2 0xe62d11
+asset crossing
+words 3 1
+words -14 -9 20   14 -9 20   0 9 -4
+words 0 1 2 0x7bf0e0
+asset invalid
+words 3 1
+words -90 -90 0 90 -90 0 0 90 0
+words 0 1 3 0x994050
+clear 0x112233
+camera 0 0 0 100 135
+rotate 0 0 90
+mesh blade 0 0 100 100
+mesh invalid 0 0 10 100
+mesh 0x3fffff 0 0 12 100
+mesh blade 0 0 100 0
+mesh crossing 0 0 -40 100
+fog 0 0 1
+camera 0 0 0 100 135
+mesh crossing 0 0 0 100
+mesh blade 0 0 100 100
+rect 240 152 1 1 0xffffff
+"""
+        exe = self.compile(self.run_file("pack", listing), replay=True)
+        bmp = self.run_file(exe, bytes([0, 0]))
+        # Rotation places this red triangle above the centre. Camera resets
+        # orientation and fog but leaves existing colour pixels untouched.
+        for x, y, rgb in [(240, 120, 0xe62d11), (255, 133, 0xe62d11),
+                          (240, 127, 0x112233), (240, 152, 0xffffff),
+                          (254, 152, 0x7bf0e0), (225, 152, 0x7bf0e0),
+                          (240, 181, 0x112233)]:
+            self.assertEqual(u32(bmp, 54 + (480*y+x)*4), rgb, (x, y))
+
+    def test_skytrail_controls(self):
+        keys = [0, 16, 16, 0] + [16 | 2 | 4]*17 + [32, 1, 128, 0, 32, 0, 32, 64]
+        trace = self.replay("skytrail", keys)
+        self.assertEqual([r[0] for r in trace[:4]], [0, 1, 1, 1])
+        self.assertEqual(trace[2][11], 0)  # holding launch cannot auto-boost
+        self.assertEqual(trace[20][9:12], (104, 72, 32))
+        self.assertEqual([r[0] for r in trace[21:]], [2, 2, 2, 2, 1, 1, 2, 1])
+        self.assertEqual(trace[21][1:14], trace[24][1:14])
+        self.assertEqual(trace[-1][1:12], (0, 0, 0, 0, 2186, 14, 0, 0, 0, 0, 0))
+        self.assertEqual(trace[-1][15], 1)  # mute survives restart
+        idle = self.replay("skytrail", [16] + [0]*315)
+        self.assertEqual(idle[157][1:5], (1, 1, 100, 1))
+        self.assertEqual(idle[314][1:5], (2, 1, 100, 0))
+
+    def test_skytrail_course(self):
+        flight = (ROOT / "examples/skytrail.keys").read_bytes()
+        self.assertEqual(flight[0], 2)
+        trace = self.replay("skytrail", [*flight[1:], 0, 16])
+        self.assertEqual(trace[-3][:5], (3, 20, 20, 3850, 20))
+        self.assertEqual(trace[-3][14:18], (3850, 0, 20, 1838))
+        self.assertEqual([r[13] for a, r in zip(trace, trace[1:]) if a[1] < r[1]],
+                         [150, 160, 170, 180, 190] + [200]*15)
+        self.assertEqual(trace[-1][:5], (1, 0, 0, 0, 0))
+        self.assertEqual(trace[-1][14], 3850)
 
     def test_start(self):
         trace = self.replay("start", [0] + [1]*100 + [2]*200)

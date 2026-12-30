@@ -4,6 +4,12 @@ Windows 10 and 11, x86-64
 Extract the entire folder first. The executables are unsigned test builds.
 You can play without installing anything.
 
+SKYTRAIL
+  Open skytrail.exe. Press Space, then steer with WASD or the arrow keys.
+  Line up the sight with all 20 rings. It turns mint when you are on course.
+  Hold Space for boost, P to pause, X to restart while paused, M for sound.
+  The live FPS meter updates every half second. See SKYTRAIL.txt for scoring.
+
 SUNFALL
   Open sunfall.exe. Press Space to begin. A/D or Left/Right steer.
   Weapons fire automatically. Shoot eight raiders to charge your pulse.
@@ -14,7 +20,7 @@ RALLY
   Open rally.exe. First to five wins. W/S or Up/Down move.
   Space serves. Aim with the edge of your paddle. M toggles sound.
 
-Escape closes either game.
+Escape closes any game.
 
 MAKE YOUR OWN
   Type cmd in the address bar of this folder in File Explorer, press Enter,

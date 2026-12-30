@@ -8,7 +8,7 @@ for %%G in (pack unpack replay) do (
     rebuilt\axiom.exe graphs\%%G.axg rebuilt\%%G.exe || goto fail
     fc.exe %%G.exe rebuilt\%%G.exe || goto fail
 )
-for %%G in (start sunfall rally box) do (
+for %%G in (start skytrail sunfall rally box) do (
     rebuilt\pack.exe examples\%%G.ax rebuilt\%%G.axg || goto fail
     rebuilt\axiom.exe rebuilt\%%G.axg rebuilt\%%G.exe || goto fail
 )

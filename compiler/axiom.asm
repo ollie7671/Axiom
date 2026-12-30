@@ -111,7 +111,7 @@ fx loop
     v system,eq,op,K_sys
     v state,or,reading,writing
     v special,or,state,system
-    v maxSys,select,kind,3,0
+    v maxSys,select,kind,4,0
     v last,select,system,maxSys,4095
     v limited,select,special,last,0
     v upper,select,constant,0xffffffff,limited

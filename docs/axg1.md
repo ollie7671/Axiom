@@ -78,7 +78,9 @@ Listing directives append bytes in order to a single payload. They are processed
 
 ## Game profile
 
-Games run at a target of 60 ticks per second, on a 480 × 270 framebuffer. Each graph invocation updates the game and draws a frame. The window displays the latest frame. Input fields are tick modulo 2³² (0), held mask (1), newly pressed mask (2) and newly released mask (3). Taps are sampled at tick boundaries.
+Games run at a target of 60 ticks per second, on a 480 × 270 framebuffer. Each graph invocation updates the game and draws a frame. The window displays the latest frame. The `sys` fields are tick modulo 2³² (0), held mask (1), newly pressed mask (2), newly released mask (3) and measured frames per second (4). Taps are sampled at tick boundaries.
+
+`sys fps 4` returns the rounded rate of successful foreground `StretchDIBits` calls in the last sample, updated roughly every half second using the Windows performance counter. Several simulation ticks can precede one presentation. This measures application submissions. Windows and the monitor can display fewer distinct frames. The value is zero during warm-up, after losing focus until a fresh sample is ready, and in offline replays. Show a placeholder such as `--` while the meter is zero.
 
 | Mask | Keys |
 | ---: | --- |
@@ -101,8 +103,50 @@ Escape exits the native player. The game decides what the other keys do.
 | text | x y scale rgb offset | Zero-terminated string, ASCII space through Z, up to 80 bytes |
 | number | x y scale rgb value | Unsigned decimal |
 | sfx | startHz endHz ms volume | One asynchronous triangle sweep, 0–6000 Hz, 1–500 ms, volume 0–100 |
+| camera | x y z focal horizon | Start a 3D pass and reset its depth, rotation and fog |
+| rotate | yaw pitch roll | Set absolute model orientation in degrees |
+| fog | rgb start end | Fade distant meshes toward a colour |
+| mesh | offset x y z scale | Draw an indexed triangle mesh at a world position with scale in percent |
 
 Colours are `0xRRGGBB`. Coordinates start at the top left. Text and numbers use a 5 × 7 font with six-pixel advance and scale 1–16. Sprites start with width and height as bytes, then 15 packed RGB words and width × height index bytes in row order. The low nibble of each index selects the palette, 1 through 15. Index 0 is transparent. Invalid scales and out-of-region sprite or text pointers draw nothing. Sound at zero volume or outside supported ranges does nothing. A new sound replaces the previous one.
+
+### 3D drawing
+
+Call `camera` at the start of each 3D pass. It clears the depth buffer and leaves existing colour pixels intact. This allows a sky or background to be drawn first. The camera looks down positive Z. Positive X points right and positive Y points up. Positions are signed integers. The focal length in pixels is clamped to 1–4,096. Given camera-relative coordinates, projection gives `screenX = 240 + focal * X / Z` and `screenY = horizon - focal * Y / Z`. The renderer clips triangles at Z = 8, draws both windings and compares interpolated reciprocal depth per pixel. The nearest surface wins. A later 2D effect draws over the scene independently of depth.
+
+`rotate` replaces the current transform for subsequent meshes. The renderer applies roll first (positive lifts the right wing), then pitch (positive raises the nose), then yaw (positive turns the nose right). Rotation is about the local origin before world translation. `fog` mixes each face colour linearly with the fog colour according to the model origin's camera-relative Z. Models at or beyond the end distance are skipped. A non-increasing range turns fog off.
+
+The mesh offset points into the payload. Supply a vertex count (3–4,096) and triangle count (1–8,192), followed by one signed XYZ triple per vertex and one record of four words per triangle. Each triangle uses three zero-based vertex indices and a flat RGB colour. Every word occupies four bytes. The renderer skips invalid counts, out-of-region tables and scales outside 1–4,096 percent. An invalid index skips that face. The region limit is the entire zero-filled 4 MiB payload address space.
+
+This complete example draws a spinning octahedron and a live frame meter.
+
+```text
+game
+asset gem
+words 6 8
+words 0 55 0   -40 0 0   0 0 -40   40 0 0   0 0 40   0 -55 0
+words 0 1 2 0x7afad4   0 2 3 0x49aacb   0 3 4 0xffc450   0 4 1 0xff7351
+words 5 1 2 0x36a790   5 2 3 0x295aa9   5 3 4 0xed7831   5 4 1 0xcc443e
+sys tick 0
+sys fps 4
+mod yaw tick 360
+clear 0x102943
+camera 0 0 0 240 135
+rotate yaw 15 0
+mesh gem 0 0 180 100
+string label FPS
+string blank --
+text 402 12 2 0xfff8e4 label
+if fps
+    number 442 12 2 0x60ffcb fps
+end
+eq sampling fps 0
+if sampling
+    text 442 12 2 0x60ffcb blank
+end
+```
+
+See [Skytrail](../examples/skytrail.ax) for a moving camera, a procedural course display and independently rotating aircraft parts. The graph uses 32-bit integers. Its renderer uses floating-point math internally, so pixels near triangle edges can vary slightly across processors.
 
 ## Tool profile
 

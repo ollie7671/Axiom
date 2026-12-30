@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d build/bundle.XXXXXXXX)
 kit="$work/AXIOM"
 mkdir -p "$kit"/{docs,examples,graphs}
-for app in axiom pack unpack replay start sunfall rally box; do
+for app in axiom pack unpack replay start skytrail sunfall rally box; do
     cp "build/$app.exe" "$kit/"
     cp "build/$app.axg" "$kit/graphs/"
 done
@@ -18,17 +18,23 @@ cp tools/*.{asm,inc} "$kit/tools/"
 cp tests/verify.py "$kit/tests/"
 cp build.sh "$kit/"
 sed 's/\r$//;s/$/\r/' build.cmd > "$kit/build.cmd"
-cp examples/{start.ax,sunfall.ax,rally.ax,box.ax,size.txt,flight.keys} "$kit/examples/"
-for file in make.cmd rebuild.cmd START-HERE.txt; do
+cp examples/{start.ax,skytrail.ax,skytrail.keys,sunfall.ax,rally.ax,box.ax,size.txt,flight.keys} "$kit/examples/"
+for file in make.cmd rebuild.cmd START-HERE.txt SKYTRAIL.txt; do
     sed 's/\r$//;s/$/\r/' "tools/$file" > "$kit/$file"
 done
+mkdir -p "$work/Skytrail/source"
+cp build/skytrail.exe "$work/Skytrail/"
+cp "$kit/SKYTRAIL.txt" "$work/Skytrail/README.txt"
+cp examples/skytrail.ax "$work/Skytrail/source/"
 (
     cd "$work"
     export TZ=UTC LC_ALL=C
-    find AXIOM -type f -exec chmod 644 {} +
+    find AXIOM Skytrail -type f -exec chmod 644 {} +
     chmod 755 AXIOM/build.sh
-    find AXIOM -type f -exec touch -t 200001010000 {} +
+    find AXIOM Skytrail -type f -exec touch -t 200001010000 {} +
     find AXIOM -type f | sort | zip -X -q kit.zip -@
+    find Skytrail -type f | sort | zip -X -q skytrail.zip -@
 )
 mv "$work/kit.zip" build/AXIOM-Game-Kit-win64.zip
-sha256sum build/AXIOM-Game-Kit-win64.zip
+mv "$work/skytrail.zip" build/Skytrail-Windows-x64.zip
+sha256sum build/AXIOM-Game-Kit-win64.zip build/Skytrail-Windows-x64.zip

@@ -20,7 +20,7 @@ cmp build/axiom.exe build/stage2.exe
 for graph in pack unpack replay; do
     "$wine" build/stage2.exe "build/$graph.axg" "build/$graph.exe"
 done
-for graph in start sunfall rally box; do
+for graph in start skytrail sunfall rally box; do
     "$wine" build/pack.exe "examples/$graph.ax" "build/$graph.axg"
     "$wine" build/axiom.exe "build/$graph.axg" "build/$graph.exe"
 done

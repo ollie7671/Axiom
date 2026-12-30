@@ -43,4 +43,8 @@
 %assign K_text     42
 %assign K_number   43
 %assign K_sfx      44
-%assign K_last     K_sfx
+%assign K_camera   45
+%assign K_rotate   46
+%assign K_fog      47
+%assign K_mesh     48
+%assign K_last     K_mesh

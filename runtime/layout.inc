@@ -24,5 +24,8 @@
 %endif
 %define WIDTH      480
 %define HEIGHT     270
-%define GAME_BSS   (SCREEN + 0x80000)
+%define DEPTH      (SCREEN + 0x80000)
+%define VERTICES   (DEPTH + 0x80000)
+%define PROJECTED  (VERTICES + 0x10000)
+%define GAME_BSS   (PROJECTED + 0x10000)
 %define MAX_DEPTH  64

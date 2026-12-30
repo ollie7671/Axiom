@@ -141,6 +141,7 @@ imports:
 %endif
 %ifdef DRAW
     %include "runtime/draw.inc"
+    %include "runtime/mesh.inc"
 %endif
     pad GRAPH_RVA
 graph_entry:
