@@ -42,13 +42,14 @@ def execute(root: Path, request: object, *, write: bool = False) -> dict[str, An
                 if op == "plan":
                     result = {"next": new.rev, "diff": preview(snap, new)}
                 else:
-                    result = install(root, db, snap, new)
+                    jobs = number(args[2], 1, 8) if len(args) > 2 else 1
+                    result = install(root, db, snap, new, jobs=jobs)
             if op != "plan":
                 snap = scan(root)
         elif op == "track":
             result = track(db, Graph(db, snap), args[0])
         elif op == "check":
-            result = verify(snap)
+            result = verify(snap, jobs=number(args[0], 1, 8) if args else 1)
         elif op == "remember":
             key, value = string(args[0], 100), string(args[1], 8192)
             require(key, "name")

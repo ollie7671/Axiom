@@ -123,8 +123,10 @@ def install(
     base: Snapshot,
     new: Snapshot,
     undo: tuple[int | None, Originals] | None = None,
+    *,
+    jobs: int = 1,
 ) -> dict[str, Any]:
-    checks = verify(new)
+    checks = verify(new) if jobs == 1 else verify(new, jobs=jobs)
     require(scan(root).rev == base.rev, "stale")
     delta = paths(base, new)
     require(len(encode(delta).encode()) < 200_000, "path_size")

@@ -14,8 +14,8 @@ COMMANDS = {
     "remember": (2, 2),
     "def": (3, 3),
     "plan": (2, 2),
-    "check": (0, 0),
-    "apply": (2, 2),
+    "check": (0, 1),
+    "apply": (2, 3),
     "undo": (1, 1),
     "recover": (0, 0),
 }
