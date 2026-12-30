@@ -12,6 +12,7 @@ READS = {
     "find": (1, 2),
     "get": (1, 1),
     "edges": (1, 2),
+    "impact": (1, 2),
     "file": (1, 3),
     "note": (1, 1),
     "notes": (0, 0),
@@ -36,6 +37,8 @@ def query(db: sqlite3.Connection, graph: Graph, op: str, args: list[Any]) -> obj
     name = string(args[0])
     if op == "get":
         return graph.source(name)
+    if op == "impact":
+        return graph.impact(name, number(args[1], 1, 32) if len(args) > 1 else 4)
     if op == "edges":
         return graph.edges(name, string(args[1]) if len(args) > 1 else "out")
     if op == "find":

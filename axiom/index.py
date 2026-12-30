@@ -177,6 +177,20 @@ class Graph:
             for s in (self.symbols[n] for n in matches[:limit])
         ]
 
+    def impact(self, query: str, depth: int) -> list[list[str]]:
+        """Group possible users by shortest reverse-reference distance."""
+        frontier = {self.resolve(query)}
+        seen = set(frontier)
+        levels = []
+        for _ in range(depth):
+            users = {user for name in frontier for user in self.incoming.get(name, ())}
+            frontier = users - seen
+            if not frontier:
+                break
+            levels.append(sorted(frontier))
+            seen.update(frontier)
+        return levels
+
     def edges(self, query: str, direction: str) -> list[str]:
         require(direction in ("in", "out"), "direction")
         table = self.incoming if direction == "in" else self.outgoing
