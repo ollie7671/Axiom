@@ -5,6 +5,7 @@ import io
 import json
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -43,27 +44,38 @@ def imports(tree: ast.Module, package: str) -> dict[str, str]:
     return names
 
 
+def assignments(node: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.Assign]:
+    """Include control-flow branches without importing nested scopes' locals."""
+    pending: list[ast.AST] = list(node.body)
+    while pending:
+        current = pending.pop()
+        if isinstance(current, ast.Assign):
+            yield current
+        elif not isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            pending.extend(
+                child
+                for child in ast.iter_child_nodes(current)
+                if isinstance(child, (ast.stmt, ast.excepthandler, ast.match_case))
+            )
+
+
 def references(node: Definition, module: str, aliases: dict[str, str], owner: str) -> list[str]:
     refs = set()
     # Resolve simple receivers (graph.method() when graph: Graph). Keep
     # them local, since names in different functions can have different types.
-    receivers = {}
+    receivers: dict[str, set[str]] = defaultdict(set)
     if not isinstance(node, ast.ClassDef):
         args = node.args
         for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
             if isinstance(arg.annotation, ast.Name):
                 type_name = arg.annotation.id
-                receivers[arg.arg] = aliases.get(type_name, f"{module}.{type_name}")
-        for stmt in node.body:
-            if (
-                isinstance(stmt, ast.Assign)
-                and isinstance(stmt.value, ast.Call)
-                and isinstance(stmt.value.func, ast.Name)
-            ):
+                receivers[arg.arg].add(aliases.get(type_name, f"{module}.{type_name}"))
+        for stmt in assignments(node):
+            if isinstance(stmt.value, ast.Call) and isinstance(stmt.value.func, ast.Name):
                 name = stmt.value.func.id
                 for target in stmt.targets:
                     if isinstance(target, ast.Name):
-                        receivers[target.id] = aliases.get(name, f"{module}.{name}")
+                        receivers[target.id].add(aliases.get(name, f"{module}.{name}"))
     # Methods have their own graph nodes. Only bases and decorators belong
     # to the class itself. Nested function bodies belong to the outer function.
     roots = [*node.bases, *node.decorator_list] if isinstance(node, ast.ClassDef) else [node]
@@ -77,6 +89,10 @@ def references(node: Definition, module: str, aliases: dict[str, str], owner: st
             while isinstance(expr, ast.Attribute):
                 attrs.append(expr.attr)
                 expr = expr.value
+            if attrs and isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name):
+                name = expr.func.id
+                refs.add(".".join([aliases.get(name, f"{module}.{name}"), *reversed(attrs)]))
+                continue
             if not isinstance(expr, ast.Name):
                 continue
             if owner and expr.id in ("self", "cls"):
@@ -84,7 +100,9 @@ def references(node: Definition, module: str, aliases: dict[str, str], owner: st
                     continue
                 head = owner
             elif attrs and expr.id in receivers:
-                head = receivers[expr.id]
+                for receiver in receivers[expr.id]:
+                    refs.add(".".join([receiver, *reversed(attrs)]))
+                continue
             else:
                 head = aliases.get(expr.id, f"{module}.{expr.id}")
             refs.add(".".join([head, *reversed(attrs)]))

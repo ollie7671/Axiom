@@ -74,6 +74,30 @@ class Box:
         (self.root / "calc.py").write_bytes(b"\xff")
         self.error("utf8", "status")
 
+    def test_possible_receivers_under_control_flow(self) -> None:
+        self.put(
+            "choose.py",
+            """class A:
+    def evaluate(self): return 1
+class B:
+    def evaluate(self): return 2
+class Other:
+    def evaluate(self): return 3
+def run(flag):
+    def inner():
+        choice = Other()
+    if flag:
+        choice = A()
+    else:
+        choice = B()
+    return choice.evaluate()
+def inline(): return B().evaluate()
+""",
+        )
+        self.assertEqual(self.ok("impact", "A.evaluate"), [["choose.run"]])
+        self.assertEqual(self.ok("impact", "B.evaluate"), [["choose.inline", "choose.run"]])
+        self.assertEqual(self.ok("impact", "Other.evaluate"), [])
+
     def test_simple_typed_and_constructed_receivers(self) -> None:
         self.put("point.py", "class Point:\n    def size(self): return 1")
         self.put(

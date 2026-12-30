@@ -12,6 +12,7 @@ Send one compact JSON array per line on stdin, or a single array as a command ar
 | `["status"]` | File, parse, symbol and reference counts, duplicates and syntax diagnostics |
 | `["find","word",12]` | Up to 12 matches as [qualified name, kind, path, start, end]. Limit optional, 1–100 |
 | `["get","Graph.edges"]` | Source of one definition, including decorators |
+| `["focus","Graph.edges",2048]` | Complete definition, location and nearby references under an optional byte budget |
 | `["edges","Graph.edges","in"]` | Direct users. Default direction is "out" for dependencies |
 | `["impact","Graph.edges",4]` | Users grouped by shortest distance, starting at 1, optional depth 1–32 (default 4) |
 | `["file","axiom/index.py",1,20]` | Inclusive 1-based physical lines. Omit end or both bounds for the rest |
@@ -19,6 +20,8 @@ Send one compact JSON array per line on stdin, or a single array as a command ar
 | `["ops"]` | Saved operation names and parameter counts |
 | `["notes"]` | Saved keys |
 | `["note","goal"]` | Text and the source revision when saved |
+
+The focus budget covers the serialized value in compact UTF-8 JSON. It excludes the revision and outer envelope. The range is 128–131,072 bytes, default 2,048. If the target does not fit, the budget error reports the minimum needed. Reference entries contain a direction, a symbol name and optionally its complete source. Axiom fits names first, then shorter bodies among the first 32 references. The omitted count is the number of missing names. The byte bound is independent of model tokenizer.
 
 Use qualified names or a unique dotted suffix. Graph edges approximate references, including simple imports, typed receivers and methods. The index does not execute imports. Dynamic dispatch, decorators, inheritance, shadowing, nested scopes and re-exports can lead to missing or extra edges. A broken file gets a diagnostic and loses its previous symbols. Inspect status before relying on results. Always run all tests for an edit.
 

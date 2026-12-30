@@ -128,7 +128,7 @@ def state(root: Path) -> Iterator[sqlite3.Connection]:
             db.executescript(SCHEMA)
             with db:
                 # Invalidate cached AST records across parser or record-format changes.
-                parser = f"2:{sys.version_info.major}.{sys.version_info.minor}"
+                parser = f"3:{sys.version_info.major}.{sys.version_info.minor}"
                 if db.execute("SELECT value FROM meta WHERE key='parser'").fetchone() != (
                     parser,
                 ):

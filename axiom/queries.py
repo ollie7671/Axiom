@@ -3,7 +3,7 @@
 import sqlite3
 from typing import Any
 
-from .common import Fault, number, require, string
+from .common import Fault, encode, number, require, string
 from .index import Graph, lines
 
 # Minimum and maximum number of positional operands.
@@ -13,11 +13,53 @@ READS = {
     "get": (1, 1),
     "edges": (1, 2),
     "impact": (1, 2),
+    "focus": (1, 2),
     "file": (1, 3),
     "note": (1, 1),
     "notes": (0, 0),
     "ops": (0, 0),
 }
+
+
+def focus(graph: Graph, query: str, budget: int) -> dict[str, Any]:
+    """Prioritize the target, then reference names, then complete short definitions."""
+    name = graph.resolve(query)
+    item = graph.symbols[name]
+    neighbors = [(d, n) for d in ("in", "out") for n in graph.edges(name, d)]
+    refs: list[list[str]] = []
+    result = {
+        "at": [name, item.path, item.start, item.end],
+        "source": graph.source(name),
+        "refs": refs,
+        "omitted": len(neighbors),
+    }
+    minimum = len(encode(result).encode())
+    require(minimum <= budget, "budget", minimum)
+    room = budget - minimum
+    for direction, target in neighbors:
+        ref = [direction, target]
+        cost = len(encode(ref).encode()) + int(bool(refs))
+        if cost <= room:
+            refs.append(ref)
+            room -= cost
+    result["omitted"] = len(neighbors) - len(refs)
+    # Only inspect a bounded number of candidates, with no duplicated bodies.
+    used = set()
+    choices = []
+    for ref in refs[:32]:
+        target = ref[1]
+        if target in used or target in graph.duplicates:
+            continue
+        used.add(target)
+        body = graph.source(target)
+        cost = len(encode(body).encode()) + 1
+        if cost <= room:
+            choices.append((cost, ref, body))
+    for cost, ref, body in sorted(choices):
+        if cost <= room:
+            ref.append(body)
+            room -= cost
+    return result
 
 
 def query(db: sqlite3.Connection, graph: Graph, op: str, args: list[Any]) -> object:
@@ -37,6 +79,8 @@ def query(db: sqlite3.Connection, graph: Graph, op: str, args: list[Any]) -> obj
     name = string(args[0])
     if op == "get":
         return graph.source(name)
+    if op == "focus":
+        return focus(graph, name, number(args[1], 128, 131072) if len(args) > 1 else 2048)
     if op == "impact":
         return graph.impact(name, number(args[1], 1, 32) if len(args) > 1 else 4)
     if op == "edges":
