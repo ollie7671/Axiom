@@ -108,9 +108,10 @@ def render(
         data.seek(0)
         env = os.environ.copy()
         env.setdefault("OMP_NUM_THREADS", str(min(os.cpu_count() or 1, 8)))
-        with subprocess.Popen(
-            [engine.resolve()], stdin=data, stdout=subprocess.PIPE, env=env
-        ) as process:
+        command = [str(engine.resolve())]
+        if scene.look != "studio":
+            command.append("--" + scene.look)
+        with subprocess.Popen(command, stdin=data, stdout=subprocess.PIPE, env=env) as process:
             assert process.stdout is not None
             with process.stdout as pixels:
                 if video:

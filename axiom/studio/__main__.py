@@ -22,6 +22,7 @@ def main() -> int:
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--aa", type=int, default=1)
     p.add_argument("--shadow", type=int, default=2048)
+    p.add_argument("--look", choices=["studio", "ink", "blueprint"])
     p.add_argument("--engine", type=Path)
     p.add_argument("--replace", action="store_true")
     args = p.parse_args()
@@ -29,8 +30,14 @@ def main() -> int:
     try:
         require(args.scene.stat().st_size <= 4 * 1024 * 1024, "scene_size")
         scene = compile_scene(decode(args.scene.read_text(encoding="utf-8")))
+        if args.look:
+            scene.look = args.look
         result: dict[str, object] = dict(scene.summary())
         if args.output:
+            if args.output.suffix in (".mp4", ".png"):
+                result["look"] = scene.look
+            elif args.output.suffix == ".glb":
+                require(args.look is None, "glb_has_no_look")
             require(args.replace or not args.output.exists(), "exists")
             require(args.scene.resolve() != args.output.resolve(), "source_overwrite")
             require(0 < args.seconds <= 600 and 1 <= args.fps <= 120, "duration")

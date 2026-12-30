@@ -99,6 +99,17 @@ class Geometry(unittest.TestCase):
                 view["byteOffset"] + view["byteLength"], len(raw) - 28 - length
             )
 
+    def test_looks_share_geometry_and_motion(self) -> None:
+        sphere = ["sphere", "brass", 0.5, 16]
+        base = compile_scene(["scene", CAM, BRASS, sphere])
+        for look in ("studio", "ink", "blueprint"):
+            scene = compile_scene(["scene", {**CAM, "look": look}, BRASS, sphere])
+            self.assertEqual(scene.look, look)
+            self.assertEqual(scene.frame(0.5), base.frame(0.5))
+            self.assertEqual(export(scene, 4, 12), export(base, 4, 12))
+        with self.assertRaises(Fault):
+            compile_scene(["scene", {**CAM, "look": "invalid"}, BRASS, sphere])
+
     def test_png_size(self) -> None:
         with self.assertRaises(Fault):
             png(4, 4, b"")

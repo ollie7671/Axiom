@@ -89,3 +89,7 @@ The last 128 distinct cursors persist in the local database as expressions and i
 ## Parallel verification
 
 For independent tests, `["check",3]` and `["apply","REV",edits,3]` accept 1–8 workers. The default remains serial. Each worker discovers tests in its own copy, then runs a round-robin subset. A mismatch in ordered test IDs or counts fails verification. Fixture setup can run more than once. Use serial mode for shared resources, order-dependent tests or custom suites. Parallel execution can use more CPU and memory.
+
+## 3D scenes
+
+The top-level `["scene",settings,...]` expression compiles a procedural scene and returns counts of meshes, objects, unique triangles and total triangles. It is independent of the Python index and returns no source revision. Scene definitions are local. For a multiline program use `python3 -m axiom --blocks < examples/meridian.ax`. See the [Studio reference](studio.md) for shapes, materials, motion and local PNG, MP4 and GLB output.

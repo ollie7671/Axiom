@@ -475,7 +475,120 @@ unsigned char tone(float c, float grain) {
   float t = (c * (2.51f * c + .03f)) / (c * (2.43f * c + .59f) + .14f);
   return uint8_t(sat(powf(sat(t), .454545f) + grain) * 255 + .5f);
 }
-void render(Scene &scene, int w, int h, int aa, int size) {
+// A separate material pass reads the same visible surfaces. Outline width and
+// printed hatch density are specified relative to the height of the image.
+V printStyle(const Scene &s, const Surface &buf, const Surface &map, int x,
+             int y, bool blue) {
+  const View &v = buf.view;
+  int i = y * v.w + x;
+  auto obj = buf.pixels[i];
+  float u = (x + .5f - v.w * .5f) / v.h;
+  float t = (y + .5f - v.h * .5f) / v.h;
+  V ink{.035f, .114f, .159f}, paper{.995f, .94f, .803f};
+  V chalk{.728f, .946f, 1.f};
+  V navy{.031f, .142f, .26f};
+  auto distanceToGrid = [](float c) { return fabsf(c - roundf(c)); };
+  float grid = min(distanceToGrid(u * 32), distanceToGrid(t * 32));
+  float major = min(distanceToGrid(u * 8), distanceToGrid(t * 8));
+  if (obj.mat < 0) {
+    float ring = hypotf(u, t + .04f);
+    float width = .54f / v.h;
+    float spec = smooth(.84f, .96f, noise(V{u * 197, t * 197, 1.f}));
+    float construction =
+        fabsf(ring - .409f) < width || fabsf(ring - .421f) < width;
+    if (blue) {
+      V col = navy + V{.015f, .094f, .138f} * (1.f - .8f * ring);
+      col += V{.29f, .67f, .8f} *
+             ((grid < width * 32 ? .083f : 0.f) +
+              (major < width * 8 ? .118f : 0.f) + .3f * construction);
+      return col;
+    }
+    float fibre = .027f * (noise({u * 16, t * 16, 0}) - .5f) +
+                  .014f * (noise({u * 66, t * 66, 1}) - .5f);
+    V col = paper * (1.012f - .062f * ring * ring + fibre);
+    float mark = construction * .39f + (grid < width * 32 ? .031f : 0) +
+                 (major < width * 8 ? .037f : 0) + .065f * spec;
+    if (fabsf(ring - .419f) < .008f &&
+        distanceToGrid(atan2f(t + .04f, u) * 28.64789f) < .054f)
+      mark += .32f;
+    return mix(col, ink, mark);
+  }
+  V n = unit(obj.n);
+  float depth = buf.depth[i];
+  V p = v.eye + v.ray(x, y) * depth;
+  int stride = clamp(int(v.h * (blue ? .00087f : .00112f) + .4f), 1, 8);
+  bool edge = false;
+  for (int q : {-stride, stride, -v.w * stride, v.w * stride}) {
+    if ((q == -stride && x < stride) || (q == stride && x + stride >= v.w) ||
+        i + q < 0 || i + q >= v.w * v.h)
+      continue;
+    const auto &other = buf.pixels[i + q];
+    float diff = buf.depth[i + q] - depth;
+    if (other.mat < 0 || diff > stride * depth / v.scale * 4 ||
+        (fabsf(diff) < depth * .012f &&
+         (obj.mat != other.mat || dot(n, other.n) < .68f))) {
+      edge = true;
+      break;
+    }
+  }
+  auto &m = s.materials[obj.mat];
+  float diffuse = dot(n, s.light);
+  float light = sat(.5f + .5f * diffuse);
+  float cast = diffuse > 0 ? shadow(map, p, n, s.light) : 0;
+  float lum = light * (.63f + .37f * cast);
+  float hatch = distanceToGrid((u + t * .66f) * 112);
+  float crosshatch = distanceToGrid((u - t * .8f) * 117);
+  V col = pigment(m, obj.local);
+  if (blue) {
+    if (edge)
+      return m.glow > 0 ? V{1, .8f, .45f} : chalk;
+    float lines = (hatch < .064f && lum < .73f ? .14f : 0.f) +
+                  (crosshatch < .051f && lum < .32f ? .11f : 0.f);
+    float strength =
+        .08f + .24f * lum + .22f * dot(col, V{.26f, .51f, .23f}) + lines;
+    if (m.glow > 1)
+      return mix(V{.86f, .34f, .08f}, V{1, .95f, .69f}, sat(col.y * 2));
+    if (m.glow > 0)
+      return V{1, .8f, .45f};
+    return mix(navy, chalk, strength);
+  }
+  if (edge)
+    return ink;
+  V base;
+  if (m.glow > 1) {
+    base = col.y > .35f ? V{1, .65f, .21f} : V{.955f, .295f, .141f};
+    if (col.y > .46f)
+      base = V{1, .85f, .52f};
+  } else if (m.glow > 0)
+    base = paper;
+  else if (m.pattern == 1)
+    base = col.y > .17f ? V{.29f, .69f, .56f} : V{.074f, .33f, .405f};
+  else if (m.pattern == 2 && col.z > col.x)
+    base = col.y > .12f ? V{.53f, .816f, .786f} : V{.13f, .485f, .52f};
+  else if (m.pattern == 2 || m.pattern == 7)
+    base = col.y > .325f ? paper
+                         : (col.y > .19f ? V{.953f, .618f, .262f}
+                                         : V{.816f, .326f, .168f});
+  else if (m.pattern == 5)
+    base = col.x > .46f ? paper : V{.88f, .426f, .236f};
+  else if (m.base.z > m.base.x)
+    base = m.pattern == 6 ? V{.106f, .324f, .365f} : V{.092f, .23f, .28f};
+  else if (m.base.x > .86f)
+    base = m.base.y > .64f ? paper : V{.993f, .737f, .295f};
+  else
+    base = m.base.x > .26f ? V{.862f, .459f, .192f} : ink;
+  if (m.glow > 0)
+    return base;
+  float shadowTone = lum < .28f ? .49f : lum < .62f ? .25f : 0.f;
+  if ((lum < .66f && hatch < .121f) || (lum < .29f && crosshatch < .104f))
+    shadowTone = .68f;
+  V out = mix(base, ink, shadowTone);
+  if (lum > .9f && m.metal > .8f)
+    out = mix(out, paper, .42f);
+  return out;
+}
+
+void render(Scene &scene, int w, int h, int aa, int size, int look) {
   V eye = take<V>(), target = take<V>();
   float span = tanf(take<float>() * .00872664626f);
   scene.frame();
@@ -487,18 +600,35 @@ void render(Scene &scene, int w, int h, int aa, int size) {
       buf(v);
   rasterize(scene, map);
   rasterize(scene, buf);
-  Image image(w * h), bloom(w * h);
+  Image image(w * h), bloom(look ? 0 : w * h);
 #pragma omp parallel for schedule(dynamic, 4)
   for (int y = 0; y < h; y++) {
     for (int x = 0; x < w; x++) {
       V col{};
       for (int j = 0; j < aa; j++)
         for (int i = 0; i < aa; i++)
-          col += shade(scene, buf, map, x * aa + i, y * aa + j);
+          col += look ? printStyle(scene, buf, map, x * aa + i, y * aa + j,
+                                   look == 2)
+                      : shade(scene, buf, map, x * aa + i, y * aa + j);
       col = col * (1.f / (aa * aa));
       image[y * w + x] = col;
-      bloom[y * w + x] = col * sat((max({col.x, col.y, col.z}) - .95f) * .5f);
+      if (!look)
+        bloom[y * w + x] = col * sat((max({col.x, col.y, col.z}) - .95f) * .5f);
     }
+  }
+  if (look) {
+    vector<uint8_t> bytes(w * h * 3);
+#pragma omp parallel for
+    for (int k = 0; k < w * h; k++) {
+      float grain = (random01(k) - .5f) * (look == 1 ? .038f : .016f);
+      V c = image[k];
+      bytes[k * 3] = uint8_t(sat(c.x + grain) * 255 + .5f);
+      bytes[k * 3 + 1] = uint8_t(sat(c.y + grain) * 255 + .5f);
+      bytes[k * 3 + 2] = uint8_t(sat(c.z + grain) * 255 + .5f);
+    }
+    check(fwrite(bytes.data(), 1, bytes.size(), stdout) == bytes.size());
+    fflush(stdout);
+    return;
   }
   Image glow(w * h);
   for (auto [r, weight] :
@@ -554,6 +684,16 @@ int main(int argc, char **argv) {
       bake();
       return 0;
     }
+    int look = 0;
+    if (argc > 1) {
+      check(argc == 2);
+      if (string(argv[1]) == "--ink")
+        look = 1;
+      else if (string(argv[1]) == "--blueprint")
+        look = 2;
+      else
+        throw runtime_error("unknown look");
+    }
     check(take<int>() == 0x314d5841);
     int w = take<int>(), h = take<int>(), aa = take<int>(), size = take<int>(),
         count = take<int>();
@@ -562,7 +702,7 @@ int main(int argc, char **argv) {
           count > 0 && count <= 14400);
     Scene scene;
     for (int i = 0; i < count; i++)
-      render(scene, w, h, aa, size);
+      render(scene, w, h, aa, size, look);
   } catch (const exception &e) {
     fprintf(stderr, "Axiom: %s\n", e.what());
     return 1;

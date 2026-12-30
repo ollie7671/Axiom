@@ -20,3 +20,8 @@ Replace the example symbol with the one being changed. Use `["find","word"]` to 
 - Run `python3 -m unittest discover` to test independently. The `--write` flag enables test execution and edits. Only run trusted code. The verification copy includes Python files only. Use [the separate integration test](docs/agents.md) after changes to MCP. Restart any long-running interpreter after editing it.
 - Local state in `.axiom/` includes source backups. Keep it out of commits. Version useful reusable recipes as JSON Lines, as in [the example](examples/review.jsonl).
 - For performance claims, compare equivalent outputs. Read [the experimental limits](bench/README.md). Preserve pinned historical measurements and publish new runs separately. Report regressions and costs outside the measurement.
+
+## Studio
+
+- Read [the Studio reference](docs/studio.md) before authoring a scene. Inspect with `python3 -m axiom --blocks < examples/meridian.ax`. Scene programs and the C++ renderer are outside the Python snapshot.
+- After changes to Studio, run `python3 integration/studio_smoke.py` and inspect relevant frames. Keep scratch renders outside version control. Only publish deliberate gallery outputs.

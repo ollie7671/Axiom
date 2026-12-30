@@ -243,15 +243,9 @@ def export(
     positions = []
     rotations = []
     for t in times:
-        az, el, d, x, y, z, fov = sample(scene.camera, 0.2 * t + 0.8 * t * t * (3 - 2 * t))
-        phi, theta = math.radians(az), math.radians(el)
-        positions.append(
-            [
-                x + d * math.cos(theta) * math.cos(phi),
-                y + d * math.cos(theta) * math.sin(phi),
-                z + d * math.sin(theta),
-            ]
-        )
+        view, (az, el) = scene.view(t)
+        fov = view[6]
+        positions.append(view[:3])
         rotations.append(quat(90 - el, 0, az + 90))
     asset.data["cameras"] = [
         {

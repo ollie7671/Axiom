@@ -100,6 +100,7 @@ class Scene:
     nodes: list[tuple[int, Motion]] = field(default_factory=list)
     objects: list[tuple[int, int, int]] = field(default_factory=list)
     triangles: int = 0
+    look: str = "studio"
 
     def summary(self) -> dict[str, int]:
         return {
@@ -115,6 +116,12 @@ class Scene:
         for parent, m in self.nodes:
             local = transform(m, t)
             transforms.append(compose(transforms[parent], local) if parent >= 0 else local)
+        view, _ = self.view(t)
+        return view, [transforms[n] if n >= 0 else IDENTITY for n, _, _ in self.objects]
+
+    def view(self, t: float) -> tuple[list[float], tuple[float, float]]:
+        """The same eased camera pose drives the native renderer and glTF."""
+        scalar(t, 0, 1)
         az, el, d, tx, ty, tz, fov = sample(self.camera, 0.2 * t + 0.8 * t * t * (3 - 2 * t))
         phi, theta = math.radians(az), math.radians(el)
         eye = [
@@ -122,9 +129,7 @@ class Scene:
             ty + d * math.cos(theta) * math.sin(phi),
             tz + d * math.sin(theta),
         ]
-        return [*eye, tx, ty, tz, fov], [
-            transforms[n] if n >= 0 else IDENTITY for n, _, _ in self.objects
-        ]
+        return [*eye, tx, ty, tz, fov], (az, el)
 
 
 def geometry(op: str, args: list[Any]) -> Mesh:
@@ -162,7 +167,12 @@ def compile_scene(expr: object) -> Scene:
     op, args = unpack(expr)
     require(op == "scene" and len(args) >= 2, "scene")
     config = args[0]
-    if not isinstance(config, dict) or set(config) != {"camera", "sky", "light", "power"}:
+    if not isinstance(config, dict) or (set(config) - {"look"}) != {
+        "camera",
+        "sky",
+        "light",
+        "power",
+    }:
         raise Fault("settings")
     cam = motion(seq(config["camera"], 7))
     for t in (0.0, 1.0):
@@ -176,6 +186,8 @@ def compile_scene(expr: object) -> Scene:
         (light[0], light[1], light[2]),
         scalar(config["power"], 0, 1000),
     )
+    scene.look = string(config.get("look", "studio"))
+    require(scene.look in ("studio", "ink", "blueprint"), "look")
     macros: dict[str, tuple[int, Any]] = {}
     materials: dict[str, int] = {}
     meshes: dict[str, int] = {}
