@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS recipes (name TEXT PRIMARY KEY, argc INTEGER, body TE
 CREATE TABLE IF NOT EXISTS changes (
     id INTEGER PRIMARY KEY, parent INTEGER, before TEXT, after TEXT, originals TEXT
 );
+CREATE TABLE IF NOT EXISTS cursors (id TEXT PRIMARY KEY, expr TEXT, hashes TEXT);
 CREATE TABLE IF NOT EXISTS pending (record TEXT NOT NULL);
 """
 

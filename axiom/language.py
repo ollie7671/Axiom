@@ -10,6 +10,7 @@ from .queries import READS, query
 
 COMMANDS = {
     "help": (0, 0),
+    "track": (1, 1),
     "remember": (2, 2),
     "def": (3, 3),
     "plan": (2, 2),
@@ -18,7 +19,8 @@ COMMANDS = {
     "undo": (1, 1),
     "recover": (0, 0),
 }
-READ_OPS = {**READS, "do": (1, 32)}
+ITEM = object()
+READ_OPS = {**READS, "do": (1, 32), "each": (2, 3)}
 MAX_OUTPUT = 256 * 1024
 
 
@@ -38,6 +40,7 @@ class Program:
         self.db = db
         self.fuel = 128
         self.room = MAX_OUTPUT
+        self.steps = 128
 
     def expand(self, expr: object, depth: int = 0) -> list[Any]:
         self.fuel -= 1
@@ -47,15 +50,20 @@ class Program:
             arity(op, args, READ_OPS[op])
             if op == "do":
                 return [op, *(self.expand(arg, depth + 1) for arg in args)]
+            if op == "each":
+                source = self.expand(args[0], depth + 1)
+                action = self.expand([string(args[1]), ITEM], depth + 1)
+                column = number(args[2], 0, 31) if len(args) == 3 else None
+                return [op, source, action, column]
             for value in args:
-                require(type(value) in (str, int), "operand")
+                require(value is ITEM or type(value) in (str, int), "operand")
             return [op, *args]
         row = self.db.execute("SELECT argc,body FROM recipes WHERE name=?", (op,)).fetchone()
         require(row is not None, "operation", op)
         argc, body = row
         arity(op, args, (argc, argc))
         for value in args:
-            require(type(value) in (str, int), "operand")
+            require(value is ITEM or type(value) in (str, int), "operand")
 
         def bind(node: Any) -> Any:
             if isinstance(node, list):
@@ -67,11 +75,26 @@ class Program:
 
         return self.expand(bind(decode(body)), depth + 1)
 
-    def evaluate(self, graph: Graph, expr: list[Any]) -> object:
+    def evaluate(self, graph: Graph, expr: list[Any], item: object = None) -> object:
+        self.steps -= 1
+        require(self.steps >= 0, "complexity")
         op, args = unpack(expr)
         if op == "do":
-            return [self.evaluate(graph, arg) for arg in args]
-        result = query(self.db, graph, op, args)
+            return [self.evaluate(graph, arg, item) for arg in args]
+        if op == "each":
+            source, action, column = args
+            rows = self.evaluate(graph, source, item)
+            if not isinstance(rows, list) or len(rows) > 32:
+                raise Fault("rows", 32)
+            output = []
+            for value in rows:
+                if column is not None:
+                    require(isinstance(value, list) and column < len(value), "column", column)
+                    value = value[column]
+                require(type(value) in (str, int), "operand")
+                output.append(self.evaluate(graph, action, value))
+            return output
+        result = query(self.db, graph, op, [item if a is ITEM else a for a in args])
         self.room -= len(encode(result).encode())
         require(self.room >= 0, "output_limit", MAX_OUTPUT)
         return result

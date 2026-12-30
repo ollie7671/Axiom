@@ -10,6 +10,7 @@ from .checks import verify
 from .common import Fault, decode, encode, number, require, string
 from .index import Graph
 from .language import COMMANDS, MAX_OUTPUT, READ_OPS, Program, arity, unpack
+from .track import track
 from .workspace import scan, state
 
 MAX_INPUT = 4 * 1024 * 1024
@@ -23,7 +24,7 @@ def execute(root: Path, request: object, *, write: bool = False) -> dict[str, An
         return {"v": {**COMMANDS, **READ_OPS}}
     if op in COMMANDS:
         arity(op, args, COMMANDS[op])
-        if op != "plan":
+        if op not in ("plan", "track"):
             require(write, "requires_write")
     with state(root) as db:
         if op == "recover":
@@ -44,6 +45,8 @@ def execute(root: Path, request: object, *, write: bool = False) -> dict[str, An
                     result = install(root, db, snap, new)
             if op != "plan":
                 snap = scan(root)
+        elif op == "track":
+            result = track(db, Graph(db, snap), args[0])
         elif op == "check":
             result = verify(snap)
         elif op == "remember":
