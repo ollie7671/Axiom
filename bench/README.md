@@ -53,3 +53,18 @@ Median first-query time went from **50.2 ms to 33.7 ms**. The median of the indi
 Run `python3 bench/iteration.py` after the tokenizer setup. The [pinned replay](iteration.json) follows three symbols during the parallel-test implementation. We read them before the edit, confirm an unchanged view and read again after the edit. Reconstructing all three complete responses from tracked updates matched ordinary reads and reduced tool messages from **1,854 to 1,106 tokens** including setup. A single read costs slightly more with tracking. This helps when the client retains the previous data. A client that knows nothing changed can simply skip that query.
 
 On this Linux host with four CPU cores of quota, the same 46 tests took a median **3.74 seconds** with one worker and **1.94 seconds** with three workers over six measurements per mode in alternating order. Median CPU time rose from 3.53 to 4.55 seconds, including child processes. Wall time includes starting the CLI, copying, compiling, discovery and verification. These tests include independent subprocess workloads. Other suites can see smaller gains or slowdowns.
+
+## Rendering the same animated asset
+
+The [rendering run](frames.json) compares the same 659 mesh instances, 192,632 triangles, frame positions, camera and image dimensions. Axiom reads the scene program. Blender 4.3.2 imports the animated GLB. The Blender script checks the geometry totals and world-space positions of the camera and outer planet at five points before rendering.
+
+| Pipeline | Configuration | Median time per PNG |
+| --- | --- | ---: |
+| Axiom Studio | CPU rasterization, 2×2 supersampling, 2048 shadow map | 0.580 s |
+| Blender Cycles | CPU path tracing, 4 samples, 4 maximum bounces, no denoiser | 1.230 s |
+
+This measures **two different ways of making previews**. Axiom shades visible surfaces using shadow maps, local occlusion, analytic studio reflections and bloom. Cycles follows light paths, including indirect lighting and reflections between objects. It uses its own light rig and color management. This Blender build lacks OpenImageDenoise and the low-sample Cycles frames show substantial noise. The GLB carries baked material textures and a camera. It does not encode Axiom's background, lights or postprocessing. The images are not visually equivalent. The timings say nothing about GPU rendering, Eevee, generative video models or the relative speed of programming languages.
+
+We rendered frames 55, 112 and 182 at 960×540 three times each per pipeline with four threads on a Linux x86-64 CPU. The table uses the median of all nine samples. Axiom times include serializing geometry, launching a prebuilt renderer and writing PNG. Blender timings start at the render call in a running process with persistent data enabled and include writing PNG. Both exclude installation, import or compilation of the scene, building the native binary and the one-time GLB export.
+
+To reproduce from a full checkout with Blender, Python and a C++17 compiler installed, run `python3 bench/frames.py .axiom/comparison` with a fresh output folder. That saves all six PNG views and a timing report. Use the published commit in the report for the original source. The [studio guide](../docs/studio.md) covers rendering options.
