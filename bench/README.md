@@ -41,3 +41,9 @@ We noticed that returning the seven source excerpts inside JSON used more tokens
 The new interpreter replayed the same two requests on 0.1. It checked that both decoded requests and responses matched the originals and reproduced all 16 target sources. The **1,317 tokens** in that replay represent a further **9.7% reduction** from 1,459. The 0.3 format was developed after seeing the original measurement. This is a retrospective replay.
 
 As a second check, the script fetched every class, function and method from the 0.3 engine and tests individually. The 97 requests and responses used 21,452 tokens with blocks and 23,930 with plain JSON, a 10.4% reduction. Of those responses, 74 got shorter, 23 stayed the same and none got longer. The encoder falls back to JSON based on character length. It cannot guarantee a token reduction on other inputs or tokenizers. [View measurements](impact/transport.json).
+
+## Can we reduce the time to open a project?
+
+Axiom grouped the six SQLite table creations and the first index update into one transaction. Running `python3 bench/startup.py` compares the two pinned commits with the same 20 Python files, alternating which engine goes first across 20 pairs. The script requires identical results. It times the first and second requests inside a fresh process, excluding Python startup and copying the files.
+
+Median first-query time went from **50.2 ms to 33.7 ms**. The median of the individual paired reductions was 29.1%. The unchanged query went from 2.41 ms to 2.49 ms. Storage and machine load affect the results. These measurements apply to opening a new project index. They do not show an improvement in the full test cycle. [See the individual times](impact/startup.json).
