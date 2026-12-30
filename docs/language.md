@@ -13,6 +13,7 @@ Send one compact JSON array per line on stdin, or a single array as a command ar
 | `["find","word",12]` | Up to 12 matches as [qualified name, kind, path, start, end]. Limit optional, 1–100 |
 | `["get","Graph.edges"]` | Source of one definition, including decorators |
 | `["edges","Graph.edges","in"]` | Direct users. Default direction is "out" for dependencies |
+| `["impact","Graph.edges",4]` | Users grouped by shortest distance, starting at 1, optional depth 1–32 (default 4) |
 | `["file","axiom/index.py",1,20]` | Inclusive 1-based physical lines. Omit end or both bounds for the rest |
 | `["do",["status"],["get","Graph.edges"]]` | Ordered results from a single snapshot, or an error |
 | `["ops"]` | Saved operation names and parameter counts |

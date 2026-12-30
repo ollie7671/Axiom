@@ -2,11 +2,13 @@
 
 **Can an AI spend less effort improving its own tools?**
 
-Axiom lets an AI ask for the exact part of a Python project it needs, save reusable instructions and test proposed changes before keeping them. The first project it will work on is Axiom itself.
+Axiom lets an AI ask for the exact part of a Python project it needs, save reusable instructions and test proposed changes before keeping them. Its first project is Axiom itself.
 
 ## First milestone
 
-The bootstrap interpreter is working. The next experiment uses it to add a way to trace the effects of a change through the code. The [experiment plan](docs/experiment.md) records what counts as progress.
+Axiom 0.1 helped build 0.2. It can now trace which other functions a change might affect. On this task it exchanged **1,459 tokens**, compared with **3,456** when reading the four relevant files or **1,487** with exact lines known in advance. Its verification took longer. All three approaches produced identical code and passed the same 31 tests.
+
+[See the evidence and limitations](bench/README.md) · [Original experiment plan](docs/experiment.md)
 
 ## Try it
 
@@ -15,6 +17,7 @@ From this checkout, with Python 3.11+ on Linux or macOS, no extra packages are n
 ```sh
 python3 -m axiom '["status"]'
 python3 -m axiom '["get","Graph.edges"]'
+python3 -m axiom '["impact","Graph.edges"]'
 python3 -m axiom --write < examples/review.jsonl
 python3 -m axiom --write '["check"]'
 ```
