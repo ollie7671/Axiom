@@ -2,7 +2,7 @@
 
 **A graph language for making native Windows games.** An agent can write the binary graph directly, change one node at a time and replay the game to see what changed. AXIOM compiles that graph into a standalone x86-64 Windows executable.
 
-[**Download the Windows game kit**](https://github.com/ollie7671/Axiom/releases/download/game-kit-0.1/AXIOM-Game-Kit-win64.zip) · [Make your first game](docs/guide.md) · [Graph specification](docs/axg1.md) · [Build from source](docs/build.md)
+[**Download the Windows game kit**](https://raw.githubusercontent.com/ollie7671/Axiom/68b922ae1cd68eca9bd9853a1930913d0ec7e619/AXIOM-Game-Kit-win64.zip) · [Make your first game](docs/guide.md) · [Graph specification](docs/axg1.md) · [Build from source](docs/build.md)
 
 <img src="docs/sunfall.gif" width="800" alt="Sunfall, an AXIOM game. A small ship fires through waves of drones above a striped sunset.">
 
