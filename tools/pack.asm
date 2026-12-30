@@ -1,0 +1,272 @@
+; Pack a line-oriented graph listing into AXG1, using only tool ops.
+%include "bootstrap/graph.inc"
+%include "tools/packing.inc"
+graph 0
+sys size,0
+v tooLong,ult,0x7ffffc,size
+fx if,tooLong
+    fx error,36,0
+fx end
+data_at names,table
+put line,1
+fx loop
+    get line,line
+    get start,pos
+    put scan,start
+    fx loop
+        get scan,scan
+        v ch,in8,scan
+        v eof,eq,scan,size
+        v lf,eq,ch,10
+        v cr,eq,ch,13
+        v newline,or,lf,cr
+        v stop,or,eof,newline
+        v keep,eq,stop,0
+        v step,add,scan,keep
+        put scan,step
+    fx again,keep
+    get limit,scan
+    token
+    fx if,len
+        ; Compare up to 8 exact bytes against the operation directory.
+        v long,ult,8,len
+        check long,31
+        put keyIndex,0
+        fx store32,ARGS,0
+        fx store32,(ARGS+4),0
+        fx loop
+            get i,keyIndex
+            v where,add,first,i
+            v ch,in8,where
+            v target,add,ARGS,i
+            fx store8,target,ch
+            v inc,add,i,1
+            put keyIndex,inc
+            v copying,ult,inc,len
+        fx again,copying
+        v lo,load32,ARGS
+        v hi,load32,(ARGS+4)
+        put code,1
+        fx loop
+            get code,code
+            v delta,shl,code,4
+            v row,add,names,delta
+            v a,data32,row
+            read_plus b,data32,row,4
+            v left,eq,a,lo
+            v right,eq,b,hi
+            v found,and,left,right
+            v missing,eq,found,0
+            v after,add,code,missing
+            put code,after
+            v unknown,ult,LAST_WORD,after
+            check unknown,31
+        fx again,missing
+        get op,code
+        v isTool,eq,op,TOOL
+        v isGame,eq,op,GAME
+        v declaration,or,isTool,isGame
+        get ready,ready
+        v wrong,eq,ready,declaration
+        check wrong,30
+        fx if,declaration
+            put ready,1
+            fx out32,0,0x31475841
+            fx out32,4,isGame
+        fx end
+
+        v isString,eq,op,STRING
+        v isAsset,eq,op,ASSET
+        v address,or,isString,isAsset
+        v ordinary,ult,op,TOOL
+        v instruction,or,address,ordinary
+        fx if,instruction
+            v actual,select,address,K_const,op
+            v off,shl,actual,4
+            v spec,add,names,off
+            read_plus arity,data8,spec,8
+            read_plus value,data8,spec,9
+            fx if,value
+                token
+                check empty,32
+                numeric
+                check isNumber,32
+                put namePos,first
+                put nameLen,len
+                put nameHash,hash
+            fx end
+            put immediate,0
+            v hasImm,ult,op,5
+            fx if,hasImm
+                token
+                check empty,32
+                parse_number
+                put immediate,number
+            fx end
+            fx if,address
+                get offset,assets
+                put immediate,offset
+            fx end
+            fx if,arity
+                put which,0
+                fx loop
+                    get which,which
+                    token
+                    check empty,32
+                    numeric
+                    v symbolic,eq,isNumber,0
+                    fx if,symbolic
+                        symbol first,len,hash,lookup
+                    fx end
+                    fx if,isNumber
+                        parse_number
+                        put operand,0
+                        fx if,number
+                            write_const number
+                            put operand,node
+                        fx end
+                    fx end
+                    v displace,shl,which,2
+                    v storage,add,ARGS,displace
+                    get operand,operand
+                    fx store32,storage,operand
+                    v nextArg,add,which,1
+                    put which,nextArg
+                    v need,ult,nextArg,arity
+                fx again,need
+            fx end
+
+            next_id
+            fx out32,destination,actual
+            fx if,value
+                get namePos,namePos
+                get nameLen,nameLen
+                get nameHash,nameHash
+                symbol namePos,nameLen,nameHash,node
+            fx end
+            fx if,arity
+                put i,0
+                fx loop
+                    get i,i
+                    v delta,shl,i,2
+                    read_plus ref,load32,delta,ARGS
+                    v displacement,shl,i,1
+                    v startEdges,add,destination,2
+                    v dest,add,startEdges,displacement
+                    fx out32,dest,ref
+                    v inc,add,i,1
+                    put i,inc
+                    v writing,ult,inc,arity
+                fx again,writing
+            fx end
+            get immediate,immediate
+            write_field 12,immediate
+        fx end
+
+        fx if,isString
+            skip_space
+            get left,pos
+            v any,ult,left,limit
+            fx if,any
+                fx loop
+                    get i,pos
+                    v octet,in8,i
+                    asset_byte 1,octet
+                    v next,add,i,1
+                    put pos,next
+                    v more,ult,next,limit
+                fx again,more
+            fx end
+            asset_byte 1,0
+        fx end
+        v isBytes,eq,op,BYTES
+        v isWords,eq,op,WORDS
+        v raw,or,isBytes,isWords
+        fx if,raw
+            fx loop
+                token
+                fx if,len
+                    parse_number
+                    fx if,isBytes
+                        v wide,ult,255,number
+                        check wide,35
+                        asset_byte 1,number
+                    fx end
+                    fx if,isWords
+                        asset_byte 4,number
+                    fx end
+                fx end
+            fx again,len
+        fx end
+        v isPixels,eq,op,PIXELS
+        fx if,isPixels
+            token
+            check empty,32
+            put i,first
+            fx loop
+                get i,i
+                v ch,in8,i
+                v dot,eq,ch,46
+                v c,select,dot,48,ch
+                digit nibble,c
+                asset_byte 1,nibble
+                v next,add,i,1
+                put i,next
+                v more,ult,next,last
+            fx again,more
+        fx end
+        token
+        check len,32
+    fx end
+    v stopByte,in8,limit
+    v isCr,eq,stopByte,13
+    read_plus following,in8,limit,1
+    v isLf,eq,following,10
+    v pair,and,isCr,isLf
+    v followingLine,add,limit,1
+    v nextLine,add,followingLine,pair
+    put pos,nextLine
+    v next,add,line,1
+    put line,next
+    v more,ult,nextLine,size
+fx again,more
+
+get count,count
+get line,line
+v none,eq,count,0
+check none,30
+get assets,assets
+fx out32,8,count
+fx out32,12,assets
+v bytes,shl,count,4
+v payloadAt,add,bytes,16
+fx if,assets
+    put i,0
+    fx loop
+        get i,i
+        v word,load32,i
+        v dest,add,payloadAt,i
+        fx out32,dest,word
+        v step,add,i,4
+        put i,step
+        v copying,ult,step,assets
+    fx again,copying
+fx end
+v total,add,payloadAt,assets
+fx finish,total
+payload:
+%define SCHEMA_ONLY
+%include "compiler/encodings.inc"
+%macro keyword_row 1
+    %strlen len %1
+    db %1
+    times 16-len db 0
+%endmacro
+keyword_row "tool"
+keyword_row "game"
+keyword_row "string"
+keyword_row "asset"
+keyword_row "bytes"
+keyword_row "words"
+keyword_row "pixels"
+payload_end:

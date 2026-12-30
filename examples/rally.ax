@@ -1,0 +1,191 @@
+; RALLY / play to five. State slots: 0 mode, 1 player Y, 2 opponent Y,
+; 3..6 ball X/Y/VX/VY, 7..8 scores, 9 winner, 10 serve count, 11 mute.
+game
+string leftName PILOT
+string rightName CPU
+string name RALLY
+string guide W S  OR  ARROWS   /   FIRST TO FIVE
+string start SPACE TO SERVE
+string win YOU WIN
+string loss CPU WINS
+string restart SPACE TO REPLAY
+const aqua 0x39f0cc
+const peach 0xff8c5d
+const ivory 0xfff7d6
+const blue 0x22294a
+sys frame 0
+sys held 1
+sys tap 2
+get mode 0
+eq first frame 0
+if first
+    set 1 143
+    set 2 143
+end
+and mute tap 128
+if mute
+    get oldMute 11
+    xor muteNow oldMute 1
+    set 11 muteNow
+end
+get muted 11
+select volume muted 0 24
+and launch tap 16
+eq moving mode 1
+eq ready mode 0
+eq finished mode 2
+if launch
+    if finished
+        set 1 143
+        set 2 143
+        set 10 0
+        set 7 0
+        set 8 0
+        set 0 0
+    end
+    if ready
+        set 0 1
+        set 3 240
+        set 4 143
+        set 5 -3
+        get served 10
+        and parity served 1
+        select direction parity -2 2
+        set 6 direction
+        add total served 1
+        set 10 total
+        sfx 220 640 120 volume
+    end
+end
+get myY 1
+get cpuY 2
+and upMask held 4
+and downMask held 8
+shr up upMask 2
+shr down downMask 3
+sub axis down up
+mul delta axis 4
+add target myY delta
+max inside target 57
+min paddle inside 229
+set 1 paddle
+
+if moving
+    get x 3
+    get y 4
+    get dx 5
+    get dy 6
+    add xx x dx
+    add yy y dy
+    set 3 xx
+    set 4 yy
+    ; CPU follows the destination slowly and only on incoming shots.
+    lt towardCpu 0 dx
+    if towardCpu
+        sub difference yy cpuY
+        min capped difference 1
+        max motion capped -1
+        add tracking cpuY motion
+        max inBounds tracking 57
+        min computer inBounds 229
+        set 2 computer
+    end
+    lt high yy 40
+    lt low 246 yy
+    or bounced high low
+    if bounced
+        sub reflect 0 dy
+        set 6 reflect
+        sfx 410 280 45 volume
+    end
+    ; Aim with the paddle edge. Integer coordinates and fixed ticks.
+    lt atLeft xx 34
+    lt atRight 446 xx
+    select incoming towardCpu atRight atLeft
+    get opponent 2
+    select centre towardCpu opponent paddle
+    sub distance yy centre
+    add shifted distance 24
+    ult hitY shifted 49
+    and hit incoming hitY
+    select crossedPlane towardCpu 452 28
+    sub offset xx crossedPlane
+    add offset2 offset 6
+    ult near offset2 13
+    and returnBall hit near
+    if returnBall
+        select outX towardCpu -4 4
+        set 5 outX
+        sar angle distance 3
+        eq flat angle 0
+        select outY flat 1 angle
+        set 6 outY
+        sfx 540 920 70 volume
+    end
+    lt missed xx 0
+    lt scored 480 xx
+    or point missed scored
+    if point
+        get us 7
+        get them 8
+        add us1 us scored
+        add them1 them missed
+        set 7 us1
+        set 8 them1
+        eq weWin us1 5
+        eq theyWin them1 5
+        or over weWin theyWin
+        set 9 weWin
+        select status over 2 0
+        set 0 status
+        sfx 620 120 210 volume
+    end
+end
+
+clear 0x0d1125
+rect 12 34 456 3 blue
+rect 12 250 456 3 blue
+rect 12 34 46 3 aqua
+rect 422 250 46 3 peach
+text 21 14 1 aqua leftName
+text 441 14 1 peach rightName
+text 225 14 1 ivory name
+get leftScore 7
+get rightScore 8
+number 80 10 2 ivory leftScore
+number 390 10 2 ivory rightScore
+set 20 44
+loop
+    get mark 20
+    rect 239 mark 2 6 blue
+    add mark1 mark 14
+    set 20 mark1
+    ult another mark1 244
+again another
+get rival 2
+sub py paddle 20
+sub cy rival 20
+rect 24 py 7 41 aqua
+rect 449 cy 7 41 peach
+if moving
+    get ballX 3
+    get ballY 4
+    sub ballLeft ballX 3
+    sub ballTop ballY 3
+    rect ballLeft ballTop 7 7 ivory
+end
+if ready
+    rect 114 103 252 80 0x0d1125
+    text 182 106 4 ivory name
+    text 135 150 1 aqua guide
+    text 199 170 1 ivory start
+end
+if finished
+    get won 9
+    select result won win loss
+    select colour won aqua peach
+    select margin won 158 146
+    rect 114 103 252 80 0x0d1125
+    text margin 106 4 colour result
+    text 196 158 1 ivory restart
+end

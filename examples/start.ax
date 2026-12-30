@@ -1,0 +1,23 @@
+; A complete first game graph. Hold A or D, or the arrow keys.
+game
+string hint A / D   MOVE       ESC   EXIT
+sys frame 0
+sys held 1
+eq first frame 0
+if first
+    set 0 232
+end
+get x 0
+and left held 1
+and rightBit held 2
+shr right rightBit 1
+sub axis right left
+mul step axis 3
+add target x step
+max low target 0
+min player low 464
+set 0 player
+clear 0x10132b
+rect 0 222 480 1 0x353959
+rect player 206 16 16 0x32eec9
+text 155 240 1 0xa8afd4 hint

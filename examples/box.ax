@@ -1,0 +1,102 @@
+; A game asset tool. Input is three nonzero digits, e.g. 426 for 4 x 2 x 6.
+; Vertex bits pick the far X, Y and Z faces. The graph emits an OBJ mesh.
+tool
+sys length 0
+ult short length 3
+if short
+    error 50 length
+end
+set 0 0
+loop
+    get axis 0
+    in8 dimension axis
+    sub index dimension 49
+    ult valid index 9
+    eq invalid valid 0
+    if invalid
+        error 50 axis
+    end
+    add nextAxis axis 1
+    set 0 nextAxis
+    ult nextDimension nextAxis 3
+again nextDimension
+set 0 3
+loop
+    get trailing 0
+    ult more trailing length
+    if more
+        in8 ch trailing
+        eq lf ch 10
+        eq cr ch 13
+        or newline cr lf
+        eq unexpected newline 0
+        if unexpected
+            error 50 trailing
+        end
+    end
+    add next trailing 1
+    set 0 next
+    ult againInput next length
+again againInput
+
+in8 width 0
+in8 height 1
+in8 depth 2
+set 0 0
+loop
+    get i 0
+    shl addr i 3
+    and right i 1
+    and top i 2
+    and back i 4
+    select x right width 48
+    select y top height 48
+    select z back depth 48
+    ; "v X Y Z" and LF, packed in two little-endian words.
+    shl positionX x 16
+    or first positionX 0x20002076
+    shl positionZ z 16
+    or second positionZ 0x0a002000
+    or last second y
+    out32 addr first
+    add addr2 addr 4
+    out32 addr2 last
+    add i1 i 1
+    set 0 i1
+    ult moreVertices i1 8
+again moreVertices
+
+; Six counter-clockwise quads, as viewed from outside.
+asset faces
+bytes 1 3 4 2   5 6 8 7   1 2 6 5   3 7 8 4   1 5 7 3   2 4 8 6
+set 0 0
+loop
+    get f 0
+    mul delta f 10
+    add at delta 64
+    out8 at 102
+    shl four f 2
+    add indices faces four
+    set 1 0
+    loop
+        get j 1
+        add faceIndex indices j
+        data8 vertex faceIndex
+        add digit vertex 48
+        shl two j 1
+        add base at two
+        add space base 1
+        add entry base 2
+        out8 space 32
+        out8 entry digit
+        add j1 j 1
+        set 1 j1
+        ult nextIndex j1 4
+    again nextIndex
+    add lineEnd at 9
+    out8 lineEnd 10
+    add f1 f 1
+    set 0 f1
+    ult nextFace f1 6
+again nextFace
+finish 124

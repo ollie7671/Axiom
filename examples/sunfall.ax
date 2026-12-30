@@ -1,0 +1,730 @@
+; SUNFALL / 480 x 270 / 60 ticks per second
+; The runtime supplies only input, pixels and timing. Everything else is here.
+game
+; Mode 0 title, 1 flight, 2 pause, 3 hull lost.
+; Slots 1..10 = ship X, score, lives, age, guard, charge, spawn index, best,
+; pulse flash, random state. Array addresses are byte offsets in the arena.
+const speed 4
+const shotSpeed 6
+const shotInterval 9
+const pulseCost 8
+const maxLives 3
+const mint 0x54ffe3
+const cream 0xfff5ce
+const pink 0xff477a
+const ink 0x100f28
+const white 0xfffcf0
+const lilac 0xc8bdf8
+
+; Assets are data, referenced by offset. Sprites use one nibble per colour.
+asset ship
+bytes 21 18
+words 0x090e26 0x2a3057 0x566198 0xb5cce7 0xfffdf2
+words 0x177a9c 0x26d7ce 0x98fbde 0xff6b44 0xffca60
+words 0xd33e61 0x933560 0x574269 0x282037 0x49324c
+pixels ..........1..........
+pixels .........151.........
+pixels .........151.........
+pixels .........151.........
+pixels ........14541........
+pixels ........15751........
+pixels ........17671........
+pixels ..1....1462614....1..
+pixels ..51...1536351...15..
+pixels .151..155444551..151.
+pixels .151.15454545451.151.
+pixels .1411554554554551141.
+pixels 145554315555513455541
+pixels 159943142252241349951
+pixels 19432133a333a33123491
+pixels 133111a1913191a111331
+pixels 11...19111111191...11
+pixels .....111.....111.....
+asset raider
+bytes 19 14
+words 0x110d26 0x413064 0x822c60 0xd92f66 0xff5076
+words 0xff8b82 0xffdfae 0xfff9e1 0xdde8fa 0x626290
+words 0xffcc55 0x893755 0x263654 0x151333 0x764455
+pixels .11.............11.
+pixels .151...11111...151.
+pixels 15511.1456541.11551
+pixels 1465115577755115641
+pixels 1456656555556566541
+pixels 1345534222224355431
+pixels .13311277777211331.
+pixels ..112117888711211..
+pixels ..141311777113141..
+pixels ..161441222144161..
+pixels ..141155343551141..
+pixels ..11..1456541..11..
+pixels .......11511.......
+pixels .........1.........
+asset heart
+bytes 9 8
+words 0x60315c 0xff426c 0xff8a85 0xffe5b0 0xac295b
+words 0 0 0 0 0 0 0 0 0 0
+pixels .11...11.
+pixels 1331.1331
+pixels 134323231
+pixels 132222221
+pixels .1222221.
+pixels ..12251..
+pixels ...151...
+pixels ....1....
+asset sky
+words 0x110f2c 0x14112f 0x181334 0x1d153b 0x251843 0x301b4b
+words 0x3b1e53 0x49215c 0x592561 0x692963 0x7f2e68 0x91346b
+words 0xa73d6b 0xbb466c 0xd75a6e 0xf47a72 0xffa273 0xffbc77
+asset radii
+bytes 60 60 60 60 60 60 60 60 59 59 59 59 59 59 58 58 58 58 57 57
+bytes 57 56 56 55 55 55 54 54 53 53 52 51 51 50 49 49 48 47 46 45
+bytes 45 44 43 42 41 40 39 37 36 35 33 32 30 28 26 24 22 19 15 11 5
+asset sunlight
+words 0xfff5a0 0xffef90 0xffe57c 0xffd767 0xffc35b 0xffb14e
+words 0xff9749 0xff7a45 0xff654b 0xff505b 0xff4262 0xff3b68 0xf53672
+asset hills
+bytes 26 25 27 30 31 37 42 46 41 40 38 33 28 25 22 24 23 21 19 16
+bytes 15 12 12 11 13 14 16 15 13 11 8 9 7 5 5 3 5 6 7 8
+bytes 9 8 11 12 10 9 8 9 12 13 16 16 18 23 25 29 32 29 25 23
+bytes 25 28 31 32 38 36 34 37 42 43 46 51 53 48 44 42 38 35 36 34
+asset foreground
+bytes 32 31 30 27 21 20 19 14 11 9 9 7 9 12 16 20 22 23 26 24
+bytes 20 21 17 16 14 11 9 6 6 5 5 6 6 8 6 4 2 3 4 2
+bytes 1 0 1 2 2 3 4 6 7 9 14 16 15 12 11 10 9 7 6 8
+bytes 11 14 15 20 25 24 29 31 34 33 30 28 26 22 18 15 13 16 19 21
+string title SUNFALL
+string byline A X I O M    /    A R C A D E
+string start SPACE   TO   LAUNCH
+string steer A D  MOVE     SPACE  PULSE     P  PAUSE     M  MUTE
+string brief AUTO FIRE   /   STOP THE RAIDERS
+string paused PAUSED
+string resume PRESS P TO RESUME
+string lost SHIP LOST
+string retry SPACE TO RETRY
+string points SCORE
+string bestLabel BEST
+string waveLabel WAVE
+string hullLabel HULL
+string powerLabel PULSE
+string ready SPACE
+string bonus +100
+string muteLabel MUTE
+
+sys frame 0
+sys held 1
+sys taps 2
+and action taps 16
+and pause taps 32
+and mute taps 128
+if mute
+    get silent 15
+    xor changed silent 1
+    set 15 changed
+end
+get muted 15
+select volume muted 0 26
+get mode 0
+eq titleMode mode 0
+eq ended mode 3
+or waiting titleMode ended
+; Non-zero masks are predicates. Normalize a key before combining with a bool.
+ne actionEdge action 0
+and startGame waiting actionEdge
+if startGame
+    sfx 240 1040 250 volume
+    set 0 1
+    set 1 240
+    set 2 0
+    set 3 maxLives
+    set 4 0
+    set 5 0
+    set 6 0
+    set 7 0
+    set 9 0
+    set 10 1789
+    set 11 0
+    loop
+        get erase 11
+        store32 erase 0
+        add erased erase 4
+        set 11 erased
+        ult moreErase erased 768
+    again moreErase
+end
+if pause
+    eq wasPlaying mode 1
+    eq wasPaused mode 2
+    if wasPlaying
+        set 0 2
+    end
+    if wasPaused
+        set 0 1
+    end
+end
+get scene 0
+eq playing scene 1
+eq pausedNow scene 2
+eq menu scene 0
+eq dead scene 3
+get age 4
+div period age 720
+min level period 9
+add wave level 1
+get oldCharge 6
+eq charged oldCharge pulseCost
+and discharge charged actionEdge
+get oldGuard 5
+get oldFlash 9
+
+; Update the ship and emit a fresh pulse or automatic shot.
+if playing
+    add tick age 1
+    set 4 tick
+    sub shorter oldGuard 1
+    max guard shorter 0
+    set 5 guard
+    sub faded oldFlash 1
+    max light faded 0
+    set 9 light
+    if discharge
+        sfx 1560 110 460 volume
+        set 6 0
+        set 9 14
+    end
+    get pos 1
+    and left held 1
+    and r held 2
+    shr right r 1
+    sub axis right left
+    mul dx axis speed
+    add shifted pos dx
+    max atLeft shifted 12
+    min nextX atLeft 468
+    set 1 nextX
+
+    ; Eight bullets, two words each. Centre and height in pixels.
+    mod timer age shotInterval
+    eq shoot timer 0
+    if shoot
+        div index age shotInterval
+        and slot index 7
+        mul address slot 8
+        store32 address nextX
+        add yAddr address 4
+        store32 yAddr 222
+    end
+end
+
+; Lavender sky, distant stars, a striped sun and two layers of mountains.
+clear 0x0b0a20
+set 20 0
+loop
+    get band 20
+    shl skyOffset band 2
+    add skyAt sky skyOffset
+    data32 skyColour skyAt
+    mul bandY band 10
+    rect 0 bandY 480 10 skyColour
+    add band1 band 1
+    set 20 band1
+    ult nextBand band1 18
+again nextBand
+select clock menu frame age
+shr drift clock 2
+set 20 0
+loop
+    get star 20
+    mul mix star 94973
+    xor hash mix 0x72ba59
+    mod starX hash 480
+    shr seed hash 10
+    add rising seed drift
+    mod starY rising 137
+    add phase star frame
+    and twinkle phase 63
+    ult bright twinkle 5
+    select starlight bright 0xffe7c6 0xa469a2
+    rect starX starY 1 1 starlight
+    add star1 star 1
+    set 20 star1
+    ult moreStars star1 80
+again moreStars
+set 20 0
+loop
+    get row 20
+    sub sy row 60
+    sub mirror 0 sy
+    max radial sy mirror
+    add radiusAt radii radial
+    data8 radius radiusAt
+    sub x0 240 radius
+    mul span radius 2
+    div stripe row 10
+    mul stripOff stripe 4
+    add sunAt sunlight stripOff
+    data32 colour sunAt
+    add sunY row 46
+    mod line row 10
+    div gap row 21
+    lt cut line gap
+    lt lower 49 row
+    and skip lower cut
+    eq draw skip 0
+    if draw
+        rect x0 sunY span 1 colour
+    end
+    add row1 row 1
+    set 20 row1
+    ult moreSun row1 121
+again moreSun
+; Wisps of illuminated high cloud.
+rect 108 93 78 1 0xdd607a
+rect 131 91 27 2 0xdd607a
+rect 152 96 49 1 0xff9178
+rect 290 82 46 1 0xff9073
+rect 322 80 37 3 0xcc5379
+rect 343 82 57 1 0xcc5379
+rect 278 112 77 1 0xff9272
+rect 68 121 118 1 0xfe886b
+rect 112 119 33 2 0xfe886b
+set 20 0
+loop
+    get column 20
+    mul hx column 6
+    add hillAt hills column
+    data8 height hillAt
+    sub top 177 height
+    add ridge top 2
+    rect hx top 6 height 0x884169
+    rect hx ridge 6 height 0x552757
+    add nearAt foreground column
+    data8 ground nearAt
+    sub top2 178 ground
+    rect hx top2 6 ground 0x21163d
+    add col1 column 1
+    set 20 col1
+    ult moreHills col1 80
+again moreHills
+rect 0 178 480 92 0x130e2b
+rect 0 178 480 1 0xfd6293
+rect 0 180 480 1 0x82295d
+; Receding runway grid. Each line converges toward a point on the horizon.
+set 20 0
+loop
+    get depth 20
+    add gy depth 180
+    add width depth 30
+    mul d2 width 2
+    mul d3 width 3
+    mul d4 width 4
+    sub l1 240 width
+    sub l2 240 d2
+    sub l3 240 d3
+    sub l4 240 d4
+    add r1 240 width
+    add r2 240 d2
+    add r3 240 d3
+    add r4 240 d4
+    rect l1 gy 1 1 0x492055
+    rect l2 gy 2 1 0x492055
+    rect l3 gy 3 1 0x492055
+    rect l4 gy 4 1 0x492055
+    rect r1 gy 1 1 0x492055
+    rect r2 gy 2 1 0x492055
+    rect r3 gy 3 1 0x492055
+    rect r4 gy 4 1 0x492055
+    add depth1 depth 1
+    set 20 depth1
+    ult moreDepth depth1 90
+again moreDepth
+rect 240 180 1 90 0x492055
+mod offset clock 20
+set 20 offset
+loop
+    get cross 20
+    mul square cross cross
+    div grad square 180
+    add atY grad 181
+    rect 0 atY 480 1 0x66245f
+    add nextCross cross 20
+    set 20 nextCross
+    ult extraCross nextCross 127
+again extraCross
+
+; Title lettering has three passes for a hard shadow, extrusion and face.
+; Each pixel becomes a slanted 8x8 cell. The ship floats in front of the sun.
+if menu
+    asset logo
+    pixels .1111.1...1.1...1.11111..111..1.....1....
+    pixels 1.....1...1.11..1.1.....1...1.1.....1....
+    pixels 1.....1...1.111.1.1.....1...1.1.....1....
+    pixels .111..1...1.1.111.1111..11111.1.....1....
+    pixels ....1.1...1.1..11.1.....1...1.1.....1....
+    pixels ....1.1...1.1...1.1.....1...1.1.....1....
+    pixels 1111...111..1...1.1.....1...1.11111.11111
+    asset gradient
+    words 0xffffff 0xfff7d0 0xffdf89 0xffb960 0xff8b51 0xff654c 0xff4572
+    text 154 22 1 mint byline
+    rect 130 25 16 1 mint
+    rect 333 25 16 1 mint
+    set 21 0
+    loop
+        get pass 21
+        set 22 0
+        loop
+            get glyphY 22
+            mul skipRow glyphY 41
+            add glyphData logo skipRow
+            shl gradOff glyphY 2
+            add gradAt gradient gradOff
+            data32 faceColour gradAt
+            mul tileY glyphY 8
+            add logoY tileY 62
+            mul angle glyphY 2
+            sub margin 82 angle
+            set 23 0
+            loop
+                get glyphX 23
+                add cell glyphData glyphX
+                data8 filled cell
+                if filled
+                    mul col glyphX 8
+                    add logoX col margin
+                    eq shadow pass 0
+                    if shadow
+                        sub ax logoX 3
+                        sub ay logoY 3
+                        rect ax ay 15 20 0x100d2c
+                    end
+                    eq depthPass pass 1
+                    if depthPass
+                        add dy logoY 5
+                        rect logoX dy 9 9 0x98224d
+                    end
+                    eq cap pass 2
+                    if cap
+                        rect logoX logoY 9 8 faceColour
+                    end
+                end
+                add gx1 glyphX 1
+                set 23 gx1
+                ult glyphMore gx1 41
+            again glyphMore
+            add gy1 glyphY 1
+            set 22 gy1
+            ult letterMore gy1 7
+        again letterMore
+        add pass1 pass 1
+        set 21 pass1
+        ult anotherPass pass1 3
+    again anotherPass
+    shr bobPhase frame 2
+    and bobCycle bobPhase 15
+    sub bobLo bobCycle 8
+    sub bobHi 8 bobCycle
+    max bob bobLo bobHi
+    add hover bob 132
+    add exhaust hover 32
+    and flicker frame 7
+    add flame flicker 12
+    rect 231 exhaust 4 flame 0xff643a
+    rect 245 exhaust 4 flame 0xff643a
+    rect 232 exhaust 2 10 cream
+    rect 246 exhaust 2 10 cream
+    sprite 219 hover 2 ship
+    and blink frame 32
+    select border blink mint 0x34cab6
+    rect 111 195 258 30 0x0e1027
+    rect 113 193 254 30 border
+    rect 110 196 260 24 border
+    text 127 201 2 ink start
+    text 145 233 1 cream brief
+    text 91 251 1 lilac steer
+end
+
+eq flight menu 0
+if flight
+    ; Shot pool and luminous trails.
+    set 24 0
+    loop
+        get projectile 24
+        add h projectile 4
+        load32 bx projectile
+        load32 by h
+        lt liveShot 0 by
+        if liveShot
+            sub travelled by shotSpeed
+            select currentY playing travelled by
+            store32 h currentY
+            sub sx bx 2
+            sub core bx 1
+            rect sx currentY 5 10 0x15688f
+            rect core currentY 3 8 mint
+            rect bx currentY 1 6 white
+        end
+        add p1 projectile 8
+        set 24 p1
+        ult nextProjectile p1 64
+    again nextProjectile
+
+    ; Spawn into a ring of 12 enemy records at 64. Each contains centre X,
+    ; height in 1/256 pixels, velocity, explosion age and drift phase.
+    mul acceleration level 4
+    sub interval 66 acceleration
+    if playing
+        get untilSpawn 12
+        eq intervalDue untilSpawn 0
+        eq firstSpawn age 0
+        or due intervalDue firstSpawn
+        sub later untilSpawn 1
+        set 12 later
+        if due
+            set 12 interval
+            get generation 7
+            add generation1 generation 1
+            set 7 generation1
+            mod lane generation 12
+            shl byteIndex lane 5
+            add base 64 byteIndex
+            get rng 10
+            mul scrambled rng 1664525
+            add random scrambled 1013904223
+            set 10 random
+            shr rolled random 10
+            mod spanX rolled 400
+            add candidate spanX 40
+            select initX firstSpawn 240 candidate
+            store32 base initX
+            add recordY base 4
+            store32 recordY 1
+            mul faster level 19
+            add minimum faster 176
+            and jitter random 63
+            add velocity minimum jitter
+            add velAddr base 8
+            store32 velAddr velocity
+            add popAddr base 12
+            store32 popAddr 0
+            add wobbleAddr base 16
+            and shift random 127
+            store32 wobbleAddr shift
+        end
+    end
+    set 25 64
+    loop
+        get enemy 25
+        load32 ex enemy
+        add eyPtr enemy 4
+        add spdPtr enemy 8
+        add agePtr enemy 12
+        add wigglePtr enemy 16
+        load32 altitude eyPtr
+        load32 spd spdPtr
+        load32 wobble wigglePtr
+        if altitude
+            select velocityNow playing spd 0
+            add advanced altitude velocityNow
+            store32 eyPtr advanced
+            shr ey advanced 8
+            add t0 age wobble
+            and t t0 127
+            sub forward t 64
+            sub backward 64 t
+            max distance forward backward
+            shr side distance 1
+            sub deviation side 16
+            add centre ex deviation
+            sub enemyX centre 19
+            sub enemyY ey 14
+            if playing
+                ; Sweep a generous hitbox against live bolts only.
+                lt emerged 40 ey
+                and swept discharge emerged
+                set 26 swept
+                set 27 0
+                loop
+                    get bolt 27
+                    load32 shotX bolt
+                    add boltY bolt 4
+                    load32 shotY boltY
+                    lt above 0 shotY
+                    sub deltaX shotX enemyX
+                    sub deltaY shotY enemyY
+                    ult insideX deltaX 38
+                    ult insideY deltaY 28
+                    and aligned insideX insideY
+                    and potential above aligned
+                    and strike potential emerged
+                    if strike
+                        set 26 1
+                        store32 boltY 0
+                    end
+                    add bolt1 bolt 8
+                    set 27 bolt1
+                    ult boltMore bolt1 64
+                again boltMore
+                get hit 26
+                if hit
+                    store32 eyPtr 0
+                    store32 agePtr 18
+                    store32 enemy centre
+                    add popYPtr enemy 20
+                    store32 popYPtr ey
+                    get oldScore 2
+                    add earned oldScore 100
+                    set 2 earned
+                    get high 8
+                    max record high earned
+                    set 8 record
+                    eq normal discharge 0
+                    if normal
+                        sfx 650 95 135 volume
+                        get energy 6
+                        add energy1 energy 1
+                        min bounded energy1 pulseCost
+                        set 6 bounded
+                    end
+                end
+                eq missed hit 0
+                lt bottom 222 ey
+                and escaped missed bottom
+                if escaped
+                    store32 eyPtr 0
+                    get shield 5
+                    eq vulnerable shield 0
+                    if vulnerable
+                        sfx 180 36 390 volume
+                        set 5 64
+                        get lives 3
+                        sub remaining lives 1
+                        set 3 remaining
+                        eq lastLife remaining 0
+                        if lastLife
+                            set 0 3
+                        end
+                    end
+                end
+            end
+            load32 alive eyPtr
+            if alive
+                sprite enemyX enemyY 2 raider
+            end
+        end
+        ; A burst persists after the hit, independently of the enemy body.
+        load32 ttl agePtr
+        if ttl
+            load32 popX enemy
+            add pyAt enemy 20
+            load32 popY pyAt
+            sub expansion 19 ttl
+            sub xMinus popX expansion
+            add xPlus popX expansion
+            sub yMinus popY expansion
+            add yPlus popY expansion
+            sub xText popX 11
+            sub yText yMinus 9
+            rect xMinus yMinus 3 3 cream
+            rect xMinus yPlus 3 3 pink
+            rect xPlus yPlus 3 3 cream
+            rect xPlus yMinus 3 3 mint
+            rect popX yMinus 2 3 white
+            rect popX yPlus 2 3 mint
+            rect xPlus popY 4 2 cream
+            rect xMinus popY 4 2 white
+            text xText yText 1 white bonus
+            sub ttl1 ttl playing
+            store32 agePtr ttl1
+        end
+        add e1 enemy 32
+        set 25 e1
+        ult moreFoes e1 448
+    again moreFoes
+
+    get flash 9
+    if flash
+        mul spread flash 16
+        sub ringLeft 240 spread
+        add ringRight 240 spread
+        rect ringLeft 28 2 236 mint
+        rect ringRight 28 2 236 mint
+    end
+    get x 1
+    get protected 5
+    sub shipBase x 10
+    sub engineLeft x 4
+    add engineRight x 3
+    and burning frame 3
+    add fire burning 7
+    rect engineLeft 248 2 fire 0xff6c41
+    rect engineRight 248 2 fire 0xff6c41
+    rect engineLeft 248 1 5 white
+    rect engineRight 248 1 5 white
+    and flashBit protected 4
+    eq visible flashBit 0
+    if visible
+        sprite shipBase 233 1 ship
+    end
+    if protected
+        rect 0 264 480 3 pink
+    end
+
+    ; Flight instruments.
+    get score 2
+    get livesNow 3
+    get charge 6
+    rect 0 0 480 28 ink
+    rect 0 28 480 1 0x63345e
+    text 10 10 1 lilac points
+    number 48 7 2 cream score
+    text 137 10 1 lilac waveLabel
+    number 169 7 2 white wave
+    eq full charge pulseCost
+    select label full ready powerLabel
+    text 227 10 1 mint label
+    set 30 0
+    loop
+        get bar 30
+        mul padding bar 7
+        add meterX 263 padding
+        ult filledBar bar charge
+        select cellColour filledBar mint 0x3b3458
+        rect meterX 10 5 8 cellColour
+        add bar1 bar 1
+        set 30 bar1
+        ult barMore bar1 pulseCost
+    again barMore
+    if muted
+        text 332 10 1 lilac muteLabel
+    end
+    text 370 10 1 lilac hullLabel
+    if livesNow
+        set 30 0
+        loop
+            get life 30
+            mul lifeOff life 22
+            add lifeAt lifeOff 406
+            sprite lifeAt 6 2 heart
+            add life1 life 1
+            set 30 life1
+            ult moreLives life1 livesNow
+        again moreLives
+    end
+    or overlay dead pausedNow
+    if overlay
+        select accent dead pink mint
+        rect 112 86 256 108 ink
+        rect 112 86 256 2 accent
+        rect 112 192 256 2 accent
+        if dead
+            text 134 105 4 pink lost
+            text 177 148 1 lilac bestLabel
+            get best 8
+            number 212 144 2 cream best
+            text 199 171 1 white retry
+        end
+        if pausedNow
+            text 170 105 4 mint paused
+            text 190 153 1 white resume
+        end
+    end
+end

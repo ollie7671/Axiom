@@ -1,27 +1,9 @@
-# Working on Axiom
+# Working on AXIOM
 
-The first client of this project is the AI maintaining it. Aim to reduce the total cost of a **verified** change. The project owner wants plain-language outcomes and can leave implementation details to the agent.
+The purpose of this project is to let an agent make, compile and test Windows games using a small binary graph language.
 
-## Fast orientation
-
-From this checkout on Linux or macOS, use Python 3.11 or newer. The core has no external dependencies.
-
-```sh
-python3 -m axiom '["status"]'
-python3 -m axiom --blocks '["focus","Graph.edges",1200]'
-python3 -m axiom '["impact","Graph.edges",5]'
-```
-
-Replace the example symbol with the one being changed. Use `["find","word"]` to locate it. `focus` limits the value to a UTF-8 byte budget. Read errors and omissions explicitly. The reference graph is approximate. Use normal search and inspection wherever necessary.
-
-## Making changes
-
-- Inspect Git state first. Preserve existing work. For Python edits, try Axiom's own `plan` and `apply` operations using the revision returned from a fresh read. Each edit is a path, one unique old substring and replacement text. See [the protocol](docs/language.md). Use other editing tools for unsupported tasks.
-- Run `python3 -m unittest discover` to test independently. The `--write` flag enables test execution and edits. Only run trusted code. The verification copy includes Python files only. Use [the separate integration test](docs/agents.md) after changes to MCP. Restart any long-running interpreter after editing it.
-- Local state in `.axiom/` includes source backups. Keep it out of commits. Version useful reusable recipes as JSON Lines, as in [the example](examples/review.jsonl).
-- For performance claims, compare equivalent outputs. Read [the experimental limits](bench/README.md). Preserve pinned historical measurements and publish new runs separately. Report regressions and costs outside the measurement.
-
-## Studio
-
-- Read [the Studio reference](docs/studio.md) before authoring a scene. Inspect with `python3 -m axiom --blocks < examples/meridian.ax`. Scene programs and the C++ renderer are outside the Python snapshot.
-- After changes to Studio, run `python3 integration/studio_smoke.py` and inspect relevant frames. Keep scratch renders outside version control. Only publish deliberate gallery outputs.
+* Read [the graph reference](docs/axg1.md) and [the operation directory](docs/axg1.json) before writing binary records. Prefer a small edit to an example listing when experimenting with gameplay. Preserve the names and comments in that listing.
+* Keep game rules in AXIOM. Put new runtime capabilities in the shared hosts and document their behavior in the graph reference.
+* Rebuild using [the build guide](docs/build.md). Run the independent tests after changing the compiler or runtime. Use replays to compare behavior after gameplay changes. Be explicit about differences between headless timing and displayed frame rate.
+* Keep outputs under `build/`. Avoid committing generated executables, Wine prefixes, scratch frames or test logs. Only version deliberate documentation media.
+* The Python and Studio project is preserved on [archive/pre-game](https://github.com/ollie7671/Axiom/tree/archive/pre-game). Its tools and tests do not apply to AXG1.

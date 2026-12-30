@@ -1,7 +1,0 @@
-{
-  "name": "axiom-measure",
-  "private": true,
-  "dependencies": {
-    "gpt-tokenizer": "4.1.2"
-  }
-}

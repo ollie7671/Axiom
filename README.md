@@ -1,68 +1,64 @@
-# Axiom
+# AXIOM
 
-**A programming environment for AI agents.** Axiom's first job is to make the next verified change to its own code cheaper. Its first creative project is a working mechanical model of a solar system.
+**A graph language for making native Windows games.** An agent can write the binary graph directly, change one node at a time and replay the game to see what changed. AXIOM compiles that graph into a standalone x86-64 Windows executable.
 
-[![Meridian, a brass orrery under a moving camera](gallery/studio.png)](https://github.com/ollie7671/Axiom/raw/refs/heads/main/gallery/meridian.mp4)
+[**Download the Windows game kit**](https://github.com/ollie7671/Axiom/releases/download/game-kit-0.1/AXIOM-Game-Kit-win64.zip) · [Make your first game](docs/guide.md) · [Graph specification](docs/axg1.md) · [Build from source](docs/build.md)
 
-[Watch Meridian](https://github.com/ollie7671/Axiom/raw/refs/heads/main/gallery/meridian.mp4) · [Watch the ink version](https://github.com/ollie7671/Axiom/raw/refs/heads/main/gallery/meridian-ink.mp4) · [Open the 4K still](gallery/meridian-4k.png) · [Download the animated 3D model](https://github.com/ollie7671/Axiom/raw/refs/heads/main/gallery/meridian.glb)
+<img src="docs/sunfall.gif" width="800" alt="Sunfall, an AXIOM game. A small ship fires through waves of drones above a striped sunset.">
 
-## What can it make?
+*Sunfall runs from a single [game graph listing](examples/sunfall.ax). The clip shows frames drawn by the native replay runner.*
 
-One [scene program](examples/meridian.ax) describes the geometry, materials, moving gears, planets and camera. Axiom builds 659 objects from 75 meshes. Change one setting and the same shot becomes an ink illustration or a blueprint. The two eight-second films are silent 1920×1080 renders at 24 frames per second.
+## Play on Windows
 
-| Ink | Blueprint |
+Extract the kit on an x64 Windows 10 or 11 PC. The games work offline and need no installer or AI service. This is an experimental, unsigned build.
+
+| Open | Play |
 | --- | --- |
-| [![Ink illustration of the orrery](gallery/ink.png)](gallery/ink.png) | [![Blueprint of the orrery](gallery/blueprint.png)](gallery/blueprint.png) |
+| **sunfall.exe** | Press **Space** to launch. Steer with **A/D** or the arrows. Guns fire automatically. Charge a pulse with eight kills, then press **Space** to clear exposed raiders. **P** pauses. |
+| **rally.exe** | Press **Space** to serve. Move with **W/S** or the arrows. Aim with the edge of the paddle. First to five wins. |
+| **start.exe** | Move a square with **A/D**. Change its colour or movement speed in [23 lines of AXIOM](examples/start.ax). |
 
-Studio uses a local CPU renderer. Python compiles the scene, C++ draws the pixels and FFmpeg encodes movies. Once an agent has described a scene, you can reproduce it without an AI service or Blender. An animated GLB lets you take the same asset into another renderer. Axiom currently creates procedural objects and rigid motion. It has no trained text-to-video model.
+**M** toggles effects in Sunfall and Rally. **Esc** exits. The kit also includes [a box generator](examples/box.ax) that turns three dimensions into a Wavefront OBJ mesh.
 
-On one four-thread CPU preview test, the median time was **0.58 seconds** for Axiom and **1.23 seconds** for Blender Cycles. Both rendered the same asset and camera at 960×540. The lighting methods and image quality differ. This tells us about the cost of these two preview setups. It gives no general ranking for film quality, GPU speed or AI video.
+## Make a change
 
-[Studio guide](docs/studio.md) · [Rendering comparison and limitations](bench/README.md#rendering-the-same-animated-asset)
+Open Command Prompt in the extracted kit. Run these commands, saving your edit in Notepad before continuing.
 
-## How does it help build itself?
-
-An agent can ask for a function and its users, work within a context budget and try an edit on a temporary copy. Axiom runs the tests before it changes the working files. It records the previous state so the change can be undone.
-
-Axiom 0.1 helped build 0.2. An AI supplied the change and Axiom installed it after checking all 31 tests. The new feature traces how a change to one function could affect other parts of the project.
-
-| Ways to make the same verified change | Tokens exchanged with tools |
-| --- | ---: |
-| Read the four relevant files | 3,456 |
-| Read just the right lines, given their locations in advance | 1,487 |
-| Use Axiom 0.1 | 1,459 |
-| Replay with Axiom 0.3's compact format | **1,317** |
-
-The first run saved **58%** against reading the four files. It was close to the exact-line approach and took longer to verify. The later format saved another **9.7%** on replay. All approaches produced the same Python files, byte for byte. These figures measure tool messages for one task. Overall AI costs and development speed remain open questions.
-
-[Measurements and reproduction steps](bench/README.md) · [Original experiment plan](docs/experiment.md) · [The first self-edit](https://github.com/ollie7671/Axiom/commit/f905ef9cd8bf1144ba2a3c9e9064e9e1710fcc53)
-
-In a later experiment, an agent tracking three definitions across three reads exchanged **1,106 tokens** instead of **1,854**. A single tracked read costs slightly more. Running the same 46 tests with three workers reduced median verification time from **3.74 s to 1.94 s** at a cost of about 29% more CPU time. [See the measurements](bench/README.md#repeating-queries-and-parallel-checks).
-
-## Development tools
-
-- **Project memory.** Reuse previous analysis, save notes and define new instructions. Source backups and local memory stay on the machine.
-- **Focused context.** Fetch an exact definition with nearby code under a byte limit. Explore likely dependencies before editing.
-- **Verified changes.** Check the project revision, preview edits, test them on a separate copy and recover from interrupted writes.
-- **Agent access.** Use a command line or connect an AI client locally through the Model Context Protocol. Editing is off by default.
-
-Axiom's verified editor currently works with Python projects that use standard-library tests. The instruction language is designed for agents. Its bootstrap interpreter is written in Python. An AI supplies the ideas and edits. Axiom does not run an agent in the background.
-
-## Try it
-
-From this checkout, use Python 3.11+ on Linux or macOS. The core needs no installation.
-
-```sh
-python3 -m axiom --blocks < examples/meridian.ax
-python3 -m axiom '["status"]'
-python3 -m axiom --blocks '["focus","Graph.edges",1200]'
-python3 -m axiom '["impact","Graph.edges",5]'
-python3 -m axiom --write < examples/review.jsonl
-python3 -m axiom --write '["check"]'
+```bat
+copy examples\start.ax mygame.ax
+notepad mygame.ax
+make.cmd mygame.ax mygame
+mygame.exe
 ```
 
-The first command counts the meshes and triangles in Meridian. The JSON Lines example teaches Axiom a reusable instruction to retrieve a function and its callers. Run the tests independently with `python3 -m unittest discover`.
+Try changing `mul step axis 3` to `mul step axis 6`. This doubles the movement speed. Share just `mygame.exe` to play it on another Windows PC.
 
-**Use a trusted checkout.** Tests run with the permissions of your account. The temporary copy keeps ordinary test writes away from the working files, but cannot contain malicious code.
+## For agents
 
-[Connect an AI client](docs/agents.md) · [Instruction reference](docs/language.md) · [Develop Axiom](AGENTS.md)
+The canonical format is [AXG1](docs/axg1.json). A record has a 16-bit opcode, up to five references to earlier results and a 32-bit immediate. Every record is 16 bytes. A compiler error identifies the offending node in JSON. The text listing is an optional way to exchange and review the graph.
+
+| Tool | Role |
+| --- | --- |
+| `pack.exe` and `unpack.exe` | Convert listings to graphs and recover a canonical listing |
+| `axiom.exe` | Validate a graph, optimize it and emit x86-64 instructions in a PE32+ executable |
+| `replay.exe` | Compile a game with a headless host for screenshots, state traces and timing samples |
+| `rebuild.cmd` | Recompile the compiler and tools from graphs, compare them with the originals and rebuild the examples |
+
+For a repeatable performance check, use the [recorded flight](examples/flight.keys) in the kit.
+
+```bat
+replay.exe graphs\sunfall.axg flight.exe
+flight.exe examples\flight.keys timings.csv
+```
+
+The replay measures game logic and software drawing. It excludes window presentation, audio and pacing. [The guide](docs/guide.md#replay-or-profile-a-game) explains how to inspect a frame or compare state after each tick.
+
+## How it works
+
+The [compiler](compiler/axiom.asm) is itself an AXIOM graph. A small, handwritten [assembly interpreter](bootstrap/seed.inc) executes that graph once to build a native compiler. The native compiler then compiles the same graph. The build checks that both executables are identical. NASM serializes the initial graphs and assembles the Windows hosts and seed. An existing kit can rebuild its compiler without NASM.
+
+Today the compiler folds constant expressions, removes unused calculations and reuses adjacent results in a register. The player runs a single-threaded 60 Hz simulation, draws to a 480 × 270 CPU framebuffer and presents it with Windows GDI. Sound effects use Windows multimedia APIs. There is no bundled AI model, GPU renderer or claim of an FPS advantage.
+
+For a source build, run `build.cmd` with NASM on Windows, or `./build.sh` with NASM and Wine on x86-64 Linux. The optional [integration tests](tests/verify.py) use Python only as an independent test driver. See [the bootstrap and verification guide](docs/build.md).
+
+The earlier Python and Studio project, including its renderer and measurements, remains available on [archive/pre-game](https://github.com/ollie7671/Axiom/tree/archive/pre-game).

@@ -1,0 +1,35 @@
+AXIOM GAME KIT
+Windows 10 and 11, x86-64
+
+Extract the entire folder first. The executables are unsigned test builds.
+You can play without installing anything.
+
+SUNFALL
+  Open sunfall.exe. Press Space to begin. A/D or Left/Right steer.
+  Weapons fire automatically. Shoot eight raiders to charge your pulse.
+  Press Space to fire the pulse, P to pause, M to toggle sound.
+  Stop the raiders before they cross the bottom. Space retries.
+
+RALLY
+  Open rally.exe. First to five wins. W/S or Up/Down move.
+  Space serves. Aim with the edge of your paddle. M toggles sound.
+
+Escape closes either game.
+
+MAKE YOUR OWN
+  Type cmd in the address bar of this folder in File Explorer, press Enter,
+  then run the following commands. The last one opens your new game.
+
+    copy examples\start.ax mygame.ax
+    notepad mygame.ax
+    make.cmd mygame.ax mygame
+    mygame.exe
+
+  Change "mul step axis 3" to "mul step axis 6" to double the speed.
+  Close the game before rebuilding it. New builds replace old output files.
+
+  docs\guide.md explains examples, replays, profiling and the 3D box tool.
+  docs\axg1.md and docs\axg1.json describe the language for agents.
+  rebuild.cmd recreates the toolchain and all examples under rebuilt\.
+
+  Source and build notes at https://github.com/ollie7671/Axiom
