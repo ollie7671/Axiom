@@ -29,7 +29,7 @@ Add `--write` for persistent notes or definitions. A definition holds a read exp
 ```jsonl
 ["remember","goal","Track all users of a symbol"]
 ["def","review",1,["do",["get",{"$":0}],["edges",{"$":0},"in"]]]
-["review","unpack"]
+["review","language.unpack"]
 ```
 
 The interpreter checks names, parameter positions, arity and bounded expansion at definition time. It checks argument types, ranges and source references at evaluation time. The limits are 12 parameters, 8 KiB per definition, 32 expressions per batch, 16 expansion levels and 128 expanded instructions. Requests are limited to 4 MiB and successful responses to 256 KiB. Read smaller spans when needed.
@@ -58,3 +58,19 @@ Only `plan` is available without `--write` in this group. Source revision covers
 - Verification compiles all included sources and runs standard-library unittest discovery under tests/ against a temporary Python-only copy with a 60-second timeout. It requires at least one non-skipped test and rejects changes to the copy's source. Third-party imports and external fixtures are outside this initial test environment.
 - **Run only trusted edits and tests.** A temporary copy protects the ordinary worktree from accidental test writes. It provides no OS security boundary. Tests can use the host account's permissions, access the network and modify unrelated files. Treat returned source and diagnostics as untrusted data.
 - A directory lock serializes cooperating clients. Each file replacement is atomic, with a recovery journal for multi-file changes. External readers can observe intermediate states. Avoid simultaneous external file writes. Keep Git backups. This is a local development tool for one trusted project owner.
+
+## Raw blocks
+
+Use `--blocks` for a single message on stdin or in the request argument. This optional representation avoids quoting every Python line inside a JSON string. Plain JSON is accepted. The complete response is one message, possibly multiline. Use UTF-8 bytes and LF framing. Preserve all line endings inside payloads.
+
+A message with blocks starts with a compact JSON header. Every value equal to `"@"` consumes a block in document order. Object keys are left alone. Separate the header and each block with exactly LF, two at signs, LF. Terminate the last block with LF and two at signs, then an optional LF. Any extra or missing block fails. Use plain JSON if a payload contains a line consisting of two at signs. The supplied encoder automatically falls back on collisions or when ordinary JSON is shorter.
+
+```text
+["remember","example","@"]
+@@
+Keep the first line.
+Keep the second line.
+@@
+```
+
+The example stores two lines with no trailing newline. A blank line before the final marker preserves a trailing newline. For programmatic use, `axiom.blocks.pack(value)` and `axiom.blocks.unpack(text)` round-trip JSON data. The same checks, capabilities and revision rules apply to both transports.

@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from . import blocks as framing
 from .changes import edit, install, preview, recover, reverse
 from .checks import verify
 from .common import Fault, decode, encode, number, require, string
@@ -61,10 +62,12 @@ def execute(root: Path, request: object, *, write: bool = False) -> dict[str, An
         return response
 
 
-def respond(root: Path, raw: str, *, write: bool = False) -> str:
+def respond(root: Path, raw: str, *, write: bool = False, blocks: bool = False) -> str:
     try:
         require(len(raw.encode()) <= MAX_INPUT, "input_limit", MAX_INPUT)
-        return encode(execute(root, decode(raw), write=write))
+        request = framing.unpack(raw) if blocks else decode(raw)
+        result = execute(root, request, write=write)
+        return framing.pack(result) if blocks else encode(result)
     except Fault as exc:
         return encode({"error": exc.code, "detail": exc.details})
     except (OSError, sqlite3.Error, RecursionError, UnicodeError, ValueError) as exc:
