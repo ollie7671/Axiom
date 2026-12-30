@@ -10,6 +10,7 @@ from .queries import READS, query
 
 COMMANDS = {
     "help": (0, 0),
+    "scene": (2, 30001),
     "track": (1, 1),
     "remember": (2, 2),
     "def": (3, 3),

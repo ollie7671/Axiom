@@ -14,11 +14,15 @@ dependencies = []
 mcp = ["mcp>=1.29,<2"]
 
 [project.scripts]
+axiom-studio = "axiom.studio.__main__:main"
 axiom-mcp = "axiom.bridge:main"
 axiom = "axiom.__main__:main"
 
 [tool.setuptools]
-packages = ["axiom"]
+packages = ["axiom", "axiom.studio"]
+
+[tool.setuptools.package-data]
+"axiom.studio" = ["native.cpp"]
 
 [tool.setuptools.dynamic]
 version = {attr = "axiom.__version__"}

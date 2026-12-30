@@ -19,6 +19,11 @@ MAX_INPUT = 4 * 1024 * 1024
 def execute(root: Path, request: object, *, write: bool = False) -> dict[str, Any]:
     root = root.resolve()
     op, args = unpack(request)
+    if op == "scene":
+        from .studio.scene import compile_scene
+
+        arity(op, args, COMMANDS[op])
+        return {"v": compile_scene(request).summary()}
     if op == "help":
         arity(op, args, COMMANDS[op])
         return {"v": {**COMMANDS, **READ_OPS}}
