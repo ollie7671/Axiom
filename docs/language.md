@@ -77,3 +77,15 @@ Keep the second line.
 ```
 
 The example stores two lines with no trailing newline. A blank line before the final marker preserves a trailing newline. For programmatic use, `axiom.blocks.pack(value)` and `axiom.blocks.unpack(text)` round-trip JSON data. The same checks, capabilities and revision rules apply to both transports.
+
+## Reusing a previous view
+
+`["track",["do",["get","verify"],["get","syntax"]]]` starts a read. Retain the returned `items` array and `id`. For a scalar read, items holds that value at index zero. A list is used directly. Subsequent `["track","id-from-last-read"]` calls return a new id, the new length (len) and index/value replacements (set). Resize the retained array, apply replacements, then save the new id. A replay from the old id remains valid while cached. The response revision always identifies the current Python snapshot.
+
+The last 128 distinct cursors persist in the local database as expressions and item fingerprints. On `cursor_expired`, repeat the original request. Never reuse a cursor without its matching data. Tracking is top-level and read-only with respect to source. The request limit is 8 KiB and the list limit is 512 items. Tracking reduces transfers. It still evaluates the expression.
+
+`["each",["find","Graph",8],"get",0]` takes field zero of each row and uses it as the only operand of get. Omit the column to pass a string or integer directly, as in `["each",["edges","verify","in"],"get"]`. An action can also be a saved unary operation. Source and action are checked as read expressions. Limit 32 rows, 128 evaluation steps. Results outside the budget fail explicitly.
+
+## Parallel verification
+
+For independent tests, `["check",3]` and `["apply","REV",edits,3]` accept 1–8 workers. The default remains serial. Each worker discovers tests in its own copy, then runs a round-robin subset. A mismatch in ordered test IDs or counts fails verification. Fixture setup can run more than once. Use serial mode for shared resources, order-dependent tests or custom suites. Parallel execution can use more CPU and memory.

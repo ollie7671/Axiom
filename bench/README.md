@@ -47,3 +47,9 @@ As a second check, the script fetched every class, function and method from the 
 Axiom grouped the six SQLite table creations and the first index update into one transaction. Running `python3 bench/startup.py` compares the two pinned commits with the same 20 Python files, alternating which engine goes first across 20 pairs. The script requires identical results. It times the first and second requests inside a fresh process, excluding Python startup and copying the files.
 
 Median first-query time went from **50.2 ms to 33.7 ms**. The median of the individual paired reductions was 29.1%. The unchanged query went from 2.41 ms to 2.49 ms. Storage and machine load affect the results. These measurements apply to opening a new project index. They do not show an improvement in the full test cycle. [See the individual times](impact/startup.json).
+
+## Repeating queries and parallel checks
+
+Run `python3 bench/iteration.py` after the tokenizer setup. The [pinned replay](iteration.json) follows three symbols during the parallel-test implementation. We read them before the edit, confirm an unchanged view and read again after the edit. Reconstructing all three complete responses from tracked updates matched ordinary reads and reduced tool messages from **1,854 to 1,106 tokens** including setup. A single read costs slightly more with tracking. This helps when the client retains the previous data. A client that knows nothing changed can simply skip that query.
+
+On this Linux host with four CPU cores of quota, the same 46 tests took a median **3.74 seconds** with one worker and **1.94 seconds** with three workers over six measurements per mode in alternating order. Median CPU time rose from 3.53 to 4.55 seconds, including child processes. Wall time includes starting the CLI, copying, compiling, discovery and verification. These tests include independent subprocess workloads. Other suites can see smaller gains or slowdowns.
