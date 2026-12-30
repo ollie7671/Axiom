@@ -1,8 +1,22 @@
+import sqlite3
+
 from axiom.index import lines, parse
+from axiom.workspace import state
 from tests.support import Project
 
 
 class Index(Project):
+    def test_first_index_transaction(self) -> None:
+        with self.assertRaises(ValueError), state(self.root) as db:
+            db.execute("INSERT INTO notes VALUES ('k','value','rev')")
+            raise ValueError("interrupted initialization")
+        # A failed first request should leave no half-initialized schema.
+        with sqlite3.connect(self.root / ".axiom/state.db") as database:
+            tables = list(database.execute("SELECT name FROM sqlite_master WHERE type='table'"))
+        database.close()
+        self.assertEqual(tables, [])
+        self.assertEqual(self.ok("notes"), [])
+
     def test_cold_and_incremental(self) -> None:
         status = self.ok("status")
         self.assertEqual((status["files"], status["parsed"], status["symbols"]), (3, 3, 3))

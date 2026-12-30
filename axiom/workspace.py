@@ -125,7 +125,8 @@ def state(root: Path) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(db_path)
         try:
             db.execute("PRAGMA trusted_schema=OFF")
-            db.executescript(SCHEMA)
+            # Initialize the schema and first snapshot in one durable transaction.
+            db.executescript("BEGIN;\n" + SCHEMA)
             with db:
                 # Invalidate cached AST records across parser or record-format changes.
                 parser = f"3:{sys.version_info.major}.{sys.version_info.minor}"
