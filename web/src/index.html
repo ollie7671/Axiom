@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b131d">
+<title>Dustwake • AXIOM Arena</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='6' fill='%230d1722'/%3E%3Cpath d='M7 29l8-18h8l-8 18zm11 0l8-18h8l-8 18z' fill='%23ff5a22'/%3E%3C/svg%3E">
+<style>@@STYLE@@</style>
+</head>
+<body>
+<main id="stage">
+  <div id="art"><div class="cinders"></div></div>
+  <canvas id="arena" hidden aria-label="Dustwake first person arena"></canvas>
+  <div id="overlay" hidden></div>
+  <section id="home">
+    <header class="topbar">
+      <button id="profile" title="Edit callsign" aria-label="Edit callsign">
+        <span class="pilot"><svg viewBox="0 0 44 44"><g fill="#fff4dc"><path d="M7 20l1-7 7-7h14l7 5 2 9-6-4-19 1z"/><path d="M7 25l6 6v6l-6-6zm29-1l-6 6v7l7-6zM15 31l6-3 7 3v7l-6 2-7-2zm3 1v4h2v-4zm5 0v4h2v-4z" fill-rule="evenodd"/></g><path d="M8 22l6-3h17l5 3-8 6-6-3-7 3z" fill="#ff6825"/></svg></span>
+        <span class="identity"><small>CALLSIGN</small><strong id="myName">Rookie</strong></span>
+        <i data-icon="edit"></i>
+      </button>
+      <div class="utility">
+        <button id="sound" class="icon" aria-label="Mute audio" title="Mute audio"><i data-icon="sound"></i></button>
+        <button id="settings" class="icon" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+        <button id="expand" class="icon" aria-label="Fullscreen" title="Fullscreen"><i data-icon="full"></i></button>
+      </div>
+    </header>
+    <div class="start">
+      <div class="eyebrow"><b class="stripes"></b>Multiplayer FPS</div>
+      <h1 aria-label="Dustwake">
+      <svg id="wordmark" viewBox="0 0 580 103" fill="currentColor" fill-rule="evenodd" role="img" aria-label="Dustwake">
+        <defs><clipPath id="cut"><path d="M0 0h580v68L0 77zM0 79l580-10v35H0z"/></clipPath></defs>
+        <g clip-path="url(#cut)"><g transform="translate(19 2) skewX(-10)">
+          <path d="M0 0h48l14 14v70L48 98H0zM23 19v60h12l4-4V23l-4-4z"/>
+          <path d="M69 0h23v75l4 4h8l4-4V0h23v84l-14 14H83L69 84z"/>
+          <path d="M138 68h23v8l3 4h10l3-4V63l-4-3-22-5-13-12V14l14-14h34l13 13v17h-22v-8l-4-4h-9l-3 4v10l4 4 22 5 13 12v31l-14 14h-34l-14-14z"/>
+          <path d="M204 0h61v20h-19v78h-23V20h-19z"/>
+          <path d="M268 0h23l4 61 9-61h21l8 61 5-61h22l-12 98h-26l-8-53-8 53h-26z"/>
+          <path d="M374 0h33l19 98h-23l-3-18h-19l-3 18h-23zm16 20l-6 42h13z"/>
+          <path d="M431 0h23v37h5l13-37h25l-20 47 21 51h-25l-14-40h-5v40h-23z"/>
+          <path d="M503 0h55v19h-32v19h26v19h-26v22h32v19h-55z"/>
+        </g></g>
+      </svg>
+      </h1>
+      <div class="actions">
+        <button class="action primary" id="host"><i data-icon="host"></i>Host match<i data-icon="rush"></i></button>
+        <button class="action" id="join"><i data-icon="join"></i>Join match<i data-icon="next"></i></button>
+        <div class="pair">
+          <button class="action compact" id="practice"><i data-icon="aim"></i>Practice</button>
+          <button class="action compact" id="split"><i data-icon="split"></i>Split screen</button>
+        </div>
+      </div>
+    </div>
+    <footer class="basebar">
+      <div class="footlinks">
+        <button id="controls"><i data-icon="keys"></i>Controls</button>
+        <span></span>
+        <button id="guide"><i data-icon="help"></i>How to play</button>
+      </div>
+      <button id="about" title="About AXIOM" aria-label="About AXIOM"><svg viewBox="0 0 38 29" fill="currentColor"><path d="M0 29L17 0h6L7 29zM12 29L25 7l13 22H21l-3-5h10l-3-6-7 11z"/></svg>AXIOM</button>
+    </footer>
+  </section>
+  <div id="modal" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Open this file in a browser with JavaScript and WebAssembly enabled.</noscript>
+</main>
+<!-- The .ax listing is packed and compiled in-browser by the two AXIOM tools below. -->
+<script type="text/x-axiom" id="rules">@@SOURCE@@</script>
+<script type="application/wasm" id="packer">@@PACK@@</script>
+<script type="application/wasm" id="compiler">@@COMPILER@@</script>
+<script type="text/plain" id="licenses">@@NOTICES@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

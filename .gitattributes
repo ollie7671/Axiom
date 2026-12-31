@@ -3,3 +3,5 @@
 *.axg binary
 *.png binary
 *.keys binary
+*.webp binary
+*.jpg binary

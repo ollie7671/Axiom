@@ -1,0 +1,22 @@
+{
+  "name": "dustwake",
+  "version": "1.0.0",
+  "description": "Single-file AXIOM browser game",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/anton": "6.0.2",
+    "@fontsource/barlow": "6.0.2",
+    "@fontsource/barlow-condensed": "6.0.2",
+    "@fontsource/ibm-plex-mono": "6.0.2",
+    "peerjs": "1.5.5",
+    "three": "0.176.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.5",
+    "playwright-core": "1.62.1"
+  }
+}

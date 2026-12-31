@@ -1,6 +1,6 @@
 # How AXIOM builds itself
 
-AXIOM targets Windows x86-64. The compiler, listing tools and examples are AXG1 graphs. The initial interpreter and the two runtime shells use handwritten x86-64 assembly. NASM converts assembly and data declarations to flat binaries. There is no LLVM, C compiler, linker, game engine or language runtime in the build path.
+The native AXIOM toolchain targets Windows x86-64. The optional [browser build](#build-dustwake) adds a WebAssembly backend. The compiler, listing tools and examples are AXG1 graphs. The initial interpreter and the two runtime shells use handwritten x86-64 assembly. NASM converts assembly and data declarations to flat binaries. There is no LLVM, C compiler, linker, game engine or language runtime in the native build path.
 
 ## Reproduce the bootstrap
 
@@ -44,3 +44,32 @@ After running the tests on Linux, `tools/bundle.sh` builds a standalone Skytrail
 ## Remaining constraints
 
 There is one native target, one simulation thread and a fixed 480 × 270 software framebuffer. Graph values are integers. The renderer uses SSE2 floating-point math and x87 trigonometry internally. The language lacks user function calls, GPU shaders, networking, debugger symbols and exception unwind records. The executables are unsigned. Graph validation does not sandbox execution. Keep timeouts and process isolation around generated programs from untrusted sources.
+
+## Build Dustwake
+
+The native build still works by itself. The optional browser build also requires Node.js 22 or later with npm, and dependencies pinned in [web/package-lock.json](../web/package-lock.json). From the repository root on Windows, use Command Prompt.
+
+```bat
+npm ci --prefix web
+web\build.cmd
+node tests\web.mjs
+```
+
+On Linux x86-64, choose the Wine loader installed on your machine.
+
+```sh
+export WINE=wine64
+npm ci --prefix web
+./web/build.sh
+node tests/web.mjs
+```
+
+Both scripts run the existing native build, compile [the WebAssembly compiler graph](../compiler/wasm.asm) to `build/wasm.exe` and use that binary to emit WebAssembly for itself and the packer. They also build the Dustwake transaction as both a native Windows tool and WebAssembly. The playable result is **`build/Dustwake.html`**. The similarly named `build/dustwake.exe` is a console tool for comparing individual simulation steps.
+
+[web/build.mjs](../web/build.mjs) bundles the browser host with esbuild and embeds the fonts, cover art, software notices, two compiler tools and plain-text AXIOM source. Three.js, PeerJS and the font assets are included at build time. Repacking browser or listing changes with `npm run build --prefix web` only requires the two already-built tool modules. For compiler edits or native parity tests, repeat the full build.
+
+[tests/web.mjs](../tests/web.mjs) checks that the WebAssembly backend reproduces itself, that the native compiler running inside WebAssembly reproduces Windows binaries, that game opcodes reach the draw import, and that invalid graphs report the expected errors. It reads the actual HTML to compile the embedded listing, changes magazine capacity in memory, checks simulation snapshots against Windows output, then exercises 18,000 ticks of six-player collision and three bot matches. These are correctness checks. They do not measure displayed FPS.
+
+For a browser smoke test, run `node web/check.mjs`. It uses installed Edge on Windows or Chrome elsewhere. Set the `CHROMIUM` environment variable to a Chromium executable to override discovery. It loads the production HTML offline, tests both local views and uses an instrumented test build for a deterministic two-tab duel. It checks the winning state, rematch and disconnect. The local transport test is independent of public signalling and physical network quality.
+
+See [the ABI](axg1.md#webassembly-host) and [Dustwake's player and developer guide](dustwake.md).

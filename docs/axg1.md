@@ -2,7 +2,7 @@
 
 [Machine-readable opcode directory](axg1.json) · [First game](guide.md) · [Compiler internals](build.md)
 
-An AXG1 program is a graph of 32-bit values with an explicit order for effects. Edges describe data dependencies. Records execute in file order, with structured regions for choices and loops. This makes state snapshots, drawing order and I/O unambiguous. The current backend executes one thread.
+An AXG1 program is a graph of 32-bit values with an explicit order for effects. Edges describe data dependencies. Records execute in file order, with structured regions for choices and loops. This makes state snapshots, drawing order and I/O unambiguous. Both the Windows and WebAssembly backends execute a graph on one thread.
 
 ## Binary format
 
@@ -179,3 +179,24 @@ Diagnostics are JSON on stderr, such as `{"error":18,"at":42}`. For compiler err
 | 30 / 31 / 32 | Missing or repeated profile or empty listing / unknown instruction / wrong fields |
 | 33 / 34 / 35 / 36 | Duplicate name / undefined name / invalid number or digit / listing capacity |
 | 50 | Box example expects three digits from 1 to 9 |
+
+## WebAssembly host
+
+[compiler/wasm.asm](../compiler/wasm.asm) declares a second AXIOM compiler graph. Run `wasm.exe program.axg program.wasm`. The graph directly emits a WebAssembly 1.0 binary with a single defined function, AXG1 control regions, 32-bit locals and an active data segment when assets are present. Its target limit is 49,999 nodes plus the implicit zero local. A larger graph gives error 12. Other structure checks and integer semantics follow the Windows target. This backend emits all nodes, including unused values.
+
+Each instance exports `memory` (341 pages of 64 KiB) and `run() → i32`. The host uses little-endian words. Instantiate a fresh module instance for each independent tool execution. For game ticks and explicitly stateful tools the host can retain the instance. Locals reset on function entry. Memory persists across invocations.
+
+| Base | Size | Meaning |
+| --- | --- | --- |
+| `0x000000` | 16 KiB | 4,096 state slots |
+| `0x004000` | 7 words | System fields 0–4 followed by error code and position |
+| `0x010000` | 1 MiB | Scratch arena |
+| `0x120000` | 4 MiB | AXG1 payload |
+| `0x530000` | 8 MiB | Input bytes |
+| `0xd40000` | 8 MiB | Output bytes |
+
+**Tools** have no imports. Set system field 0 to the input byte count and copy the input into its region. On success, `run` returns the output byte count. Bounds-check it before copying. On `error` it returns -1 with diagnostics in system words 5 and 6. The [shared JavaScript host](../web/src/axiom.js) provides `newTool`, `execute` and `compile` for this interface.
+
+**Games** import `env.draw(op, a, b, c, d, e)` with six i32 parameters and no return value. The host sets the same five system fields as the Windows game profile, calls `run` for a tick and receives one draw callback for each graphics or sound operation in program order. Unused arguments are zero. The host supplies rendering, asset access via linear memory and audio. The backend itself supplies no Windows window, renderer or timing loop. Dustwake uses a tool graph for its state transaction and a separate WebGL renderer, as explained in [its simulation format](dustwake.md#simulation-and-network-format).
+
+The binary format and the system ABI are distinct. Never accept a WebAssembly module from another player as part of a match. The browser runs only its own copy of the game.

@@ -1,0 +1,945 @@
+; DUSTWAKE | Relay Station 07
+; One authoritative 60 Hz step. The desktop executable and browser module
+; both consume and return the same 1,280 bytes. See docs/dustwake.md.
+tool
+const packet 1280
+const players 128
+const stride 192
+const capacity 6
+const boxCache 4096
+const solids 29
+const spawnCount 10
+const medCount 4
+const radius 34
+const eye 154
+const health 100
+const protection 96
+const redeploy 138
+const rifleSize 26
+const lanceSize 5
+const rifleDelay 6
+const lanceDelay 49
+const rifleLoad 86
+const lanceLoad 109
+const rifleDamage 24
+const lanceDamage 71
+const rifleCrit 40
+const lanceCrit 118
+
+; Solid cover in centimetres, xmin zmin xmax zmax height material.
+; The renderer and bot navigator read this same geometry from the module.
+asset arena
+words -2200 -2000 -2100  2000  900 7
+words  2100 -2000  2200  2000  900 7
+words -2100 -2000  2100 -1900  900 7
+words -2100  1900  2100  2000  900 7
+words  -175  -175   175   175  455 6
+words  -540 -1900   525 -1440  295 1
+words  -525  1440   540  1900  295 1
+words   525 -1810   765 -1510  184 4
+words  -765  1510  -525  1810  184 4
+words   765 -1700   925 -1510   91 4
+words  -925  1510  -765  1700   91 4
+words -1590 -1150  -985  -880  267 2
+words   985   880  1590  1150  267 3
+words -1515  -880 -1330  -685  118 4
+words  1330   685  1515   880  118 4
+words -2100  -320 -1675   530  315 1
+words  1675  -530  2100   320  315 1
+words -1675   180 -1435   440  158 4
+words  1435  -440  1675  -180  158 4
+words  -970  -335  -690   315  262 3
+words   690  -315   970   335  262 2
+words  -690   100  -490   300  105 4
+words   490  -300   690  -100  105 4
+words  -480  -920   -70  -800  135 5
+words    70   800   480   920  135 5
+words   685 -1240   960  -725  355 1
+words  -960   725  -685  1240  355 1
+words  1350 -1250  1700 -1110  107 5
+words -1700  1110 -1350  1250  107 5
+
+; Spawn positions and yaw (radians times 10000).
+asset starts
+words   200 295 1680 -1300
+words  -200 295 -1680 30116
+words -1820 0 -1580  24300
+words  1820 0  1580  -7000
+words -1400 0  1580   6500
+words  1400 0 -1580 -24916
+words -1830 315  0    15708
+words  1830 315  0   -15708
+words  -285 0 -1100  27000
+words   285 0  1100  -4416
+asset medkits
+words -1270 -335   1270 335    -578 -1255    578 1255
+asset pads
+words -1850 685   1850 -685   1120 1560  -1120 -1560
+
+sys length 0
+ne invalid length packet
+if invalid
+    error 51 length
+end
+; Snapshot the host packet into the private scratch region.
+set 0 0
+loop
+    get cursor 0
+    in32 field cursor
+    store32 cursor field
+    add following cursor 4
+    set 0 following
+    lt copying following packet
+again copying
+
+; Header. An empty roster slot never enters simulation or hit testing.
+load32 oldFrame 0
+add frame oldFrame 1
+store32 0 frame
+load32 timeLeft 4
+load32 goal 8
+load32 won 12
+load32 countdown 16
+eq live countdown 0
+eq notWon won 0
+and active live notWon
+store32 20 solids
+store32 24 arena
+store32 28 starts
+store32 32 medkits
+store32 36 pads
+store32 40 rifleSize
+store32 44 lanceSize
+store32 48 rifleLoad
+store32 52 lanceLoad
+store32 56 rifleDelay
+store32 60 lanceDelay
+if countdown
+    sub freezing countdown 1
+    store32 16 freezing
+end
+if active
+    sub timeDown timeLeft 1
+    max remaining timeDown 0
+    store32 4 remaining
+    set 1 0
+    loop
+        get item 1
+        shl itemOffset item 2
+        add itemTime itemOffset 64
+        load32 left itemTime
+        sub down left 1
+        max delay down 0
+        store32 itemTime delay
+        add nextItem item 1
+        set 1 nextItem
+        lt ticking nextItem medCount
+    again ticking
+end
+
+; Cache 3D bounds in x0 y0 z0 x1 y1 z1 order for collision and rays.
+set 2 0
+loop
+    get box 2
+    mul block box 24
+    add inBox arena block
+    add outBox boxCache block
+    add iz0 inBox 4
+    add ix1 inBox 8
+    add iz1 inBox 12
+    add ih inBox 16
+    data32 loX inBox
+    data32 loZ iz0
+    data32 hiX ix1
+    data32 hiZ iz1
+    data32 hiY ih
+    add oy0 outBox 4
+    add oz0 outBox 8
+    add ox1 outBox 12
+    add oy1 outBox 16
+    add oz1 outBox 20
+    store32 outBox loX
+    store32 oy0 -40
+    store32 oz0 loZ
+    store32 ox1 hiX
+    store32 oy1 hiY
+    store32 oz1 hiZ
+    add nextBox box 1
+    set 2 nextBox
+    lt moreBoxes nextBox solids
+again moreBoxes
+
+; Phase one. Choose spawns, advance players, resolve surfaces and pickups.
+set 3 0
+loop
+    get pid 3
+    mul playerOffset pid stride
+    add base players playerOffset
+    load32 present base
+    if present
+        add pX base 4
+        add pY base 8
+        add pZ base 12
+        add pVx base 16
+        add pVy base 20
+        add pVz base 24
+        add pHp base 28
+        add pProtect base 32
+        add pDead base 36
+        add pKills base 40
+        add pDeaths base 44
+        add pGun base 48
+        add pClip base 52
+        add pSpare base 56
+        add pCooldown base 60
+        add pReload base 64
+        add pGrounded base 68
+        add pStreak base 72
+        add pKiller base 76
+        add pShots base 80
+        add pImpactx base 84
+        add pImpacty base 88
+        add pImpactz base 92
+        add pVictim base 96
+        add pCritical base 100
+        add pHurt base 104
+        add pHeal base 108
+        add pIntent base 112
+        add pJumps base 116
+        add pDealt base 120
+        add pLives base 124
+        add pYaw base 128
+        add pPitch base 132
+        add pMovex base 136
+        add pMovez base 140
+        add pRayx base 144
+        add pRayy base 148
+        add pRayz base 152
+        add pInput base 156
+        add pSwitch base 160
+        add pAck base 164
+        add pRegen base 168
+        add pBounce base 172
+        add pHurtby base 176
+        add pReserved base 180
+        add pSpare1 base 184
+        add pSpare2 base 188
+        load32 dead pDead
+        load32 life pLives
+        eq first life 0
+        eq respawn dead 1
+        or spawn first respawn
+        lt wait 1 dead
+        if wait
+            sub waitLess dead 1
+            store32 pDead waitLess
+        end
+        if spawn
+            ; On respawn, maximize distance to the nearest living opponent.
+            set 4 pid
+            if respawn
+                set 5 -1
+                set 6 0
+                loop
+                    get candidate 6
+                    mul candidateOffset candidate 16
+                    add atStart starts candidateOffset
+                    add atStartZ atStart 8
+                    data32 startX atStart
+                    data32 startZ atStartZ
+                    set 7 50000000
+                    set 8 0
+                    loop
+                        get rival 8
+                        mul rivalShift rival stride
+                        add rivalPtr players rivalShift
+                        load32 busy rivalPtr
+                        add rivalLife rivalPtr 28
+                        load32 alive rivalLife
+                        ne exists busy 0
+                        lt breathing 0 alive
+                        and valid exists breathing
+                        if valid
+                            add rivalX rivalPtr 4
+                            add rivalZ rivalPtr 12
+                            load32 rx rivalX
+                            load32 rz rivalZ
+                            sub dx startX rx
+                            sub dz startZ rz
+                            mul sqX dx dx
+                            mul sqZ dz dz
+                            add range2 sqX sqZ
+                            get previous 7
+                            min closest range2 previous
+                            set 7 closest
+                        end
+                        add rivalN rival 1
+                        set 8 rivalN
+                        lt otherRival rivalN capacity
+                    again otherRival
+                    get nearest 7
+                    get best 5
+                    lt safer best nearest
+                    if safer
+                        set 4 candidate
+                        set 5 nearest
+                    end
+                    add candidateN candidate 1
+                    set 6 candidateN
+                    lt otherSpawn candidateN spawnCount
+                again otherSpawn
+            end
+            get choice 4
+            shl spawnOffset choice 4
+            add point starts spawnOffset
+            add pointY point 4
+            add pointZ point 8
+            add pointYaw point 12
+            data32 freshX point
+            data32 freshY pointY
+            data32 freshZ pointZ
+            data32 freshYaw pointYaw
+            store32 pX freshX
+            store32 pY freshY
+            store32 pZ freshZ
+            store32 pYaw freshYaw
+            lt raised 0 freshY
+            select initialPitch raised -1260 0
+            store32 pPitch initialPitch
+            store32 pVx 0
+            store32 pVy 0
+            store32 pVz 0
+            store32 pHp health
+            store32 pProtect protection
+            store32 pDead 0
+            store32 pReload 0
+            store32 pClip rifleSize
+            store32 pSpare lanceSize
+            store32 pCooldown 0
+            store32 pStreak 0
+            store32 pGrounded 1
+            store32 pGun 0
+            store32 pIntent 0
+            store32 pRegen 0
+            store32 pBounce 0
+            store32 pInput 0
+            add nextLife life 1
+            store32 pLives nextLife
+        end
+        eq up dead 0
+        and canMove active up
+        if canMove
+            load32 shield pProtect
+            sub shieldMinus shield 1
+            max shieldRemaining shieldMinus 0
+            store32 pProtect shieldRemaining
+            load32 recover pRegen
+            sub recoverMinus recover 1
+            max recovery recoverMinus 0
+            store32 pRegen recovery
+            eq healthy recovery 0
+            mod pulse frame 6
+            eq beat pulse 0
+            and regen healthy beat
+            if regen
+                load32 beforeHp pHp
+                add afterHp beforeHp 1
+                min healed health afterHp
+                store32 pHp healed
+            end
+
+            ; The host gives a normalized move vector in units of 1/1024.
+            load32 input pInput
+            and sights input 2
+            and runKey input 8
+            and stopRun input 3
+            eq free stopRun 0
+            ne running runKey 0
+            and sprint free running
+            select speedMoving sprint 14 10
+            select speed sights 6 speedMoving
+            select gait sprint 8 0
+            or intent gait sights
+            store32 pIntent intent
+            load32 mx pMovex
+            load32 mz pMovez
+            mul targetX speed mx
+            mul targetZ speed mz
+            add scaledX targetX 512
+            add scaledZ targetZ 512
+            sar wantedX scaledX 10
+            sar wantedZ scaledZ 10
+            load32 x pX
+            load32 y pY
+            load32 z pZ
+            load32 vx pVx
+            load32 vy pVy
+            load32 vz pVz
+            load32 grounded pGrounded
+            select accel grounded 3 2
+            add plusX vx accel
+            sub minusX vx accel
+            add plusZ vz accel
+            sub minusZ vz accel
+            max stepX1 minusX wantedX
+            min stepX plusX stepX1
+            max stepZ1 minusZ wantedZ
+            min stepZ plusZ stepZ1
+            add newX x stepX
+            add newZ z stepZ
+            set 9 newX
+            set 10 newZ
+            set 11 0
+            add stepHeight y 18
+            ; Resolve one horizontal axis at a time, then find the floor.
+            set 12 0
+            loop
+                get axis 12
+                set 13 0
+                loop
+                    get solidNo 13
+                    mul solidOffset solidNo 24
+                    add solid boxCache solidOffset
+                    add sz0 solid 8
+                    add sx1 solid 12
+                    add sy1 solid 16
+                    add sz1 solid 20
+                    load32 ax0 solid
+                    load32 az0 sz0
+                    load32 ax1 sx1
+                    load32 ay1 sy1
+                    load32 az1 sz1
+                    sub wallX0 ax0 radius
+                    sub wallZ0 az0 radius
+                    add wallX1 ax1 radius
+                    add wallZ1 az1 radius
+                    get checkingX 9
+                    get checkingZ 10
+                    select checkZ axis checkingZ z
+                    lt afterX wallX0 checkingX
+                    lt beforeX checkingX wallX1
+                    lt afterZ wallZ0 checkZ
+                    lt beforeZ checkZ wallZ1
+                    and insideX afterX beforeX
+                    and insideZ afterZ beforeZ
+                    and overlap insideX insideZ
+                    if overlap
+                        lt tall stepHeight ay1
+                        if tall
+                            eq xAxis axis 0
+                            if xAxis
+                                lt movingRight 0 stepX
+                                select clampX movingRight wallX0 wallX1
+                                set 9 clampX
+                            end
+                            if axis
+                                lt movingBack 0 stepZ
+                                select clampZ movingBack wallZ0 wallZ1
+                                set 10 clampZ
+                            end
+                        end
+                        eq walkable tall 0
+                        and top walkable axis
+                        if top
+                            get below 11
+                            max floorTop below ay1
+                            set 11 floorTop
+                        end
+                    end
+                    add solidNext solidNo 1
+                    set 13 solidNext
+                    lt anotherSolid solidNext solids
+                again anotherSolid
+                add axisNext axis 1
+                set 12 axisNext
+                lt anotherAxis axisNext 2
+            again anotherAxis
+            get posX 9
+            get posZ 10
+            get floorY 11
+            store32 pX posX
+            store32 pZ posZ
+            sub actualX posX x
+            sub actualZ posZ z
+            store32 pVx actualX
+            store32 pVz actualZ
+
+            ; Launch pads give enough height to clear the container roofs.
+            set 14 0
+            set 15 0
+            loop
+                get pick 14
+                shl pickOff pick 3
+                add padAt pads pickOff
+                add padZAt padAt 4
+                data32 padX padAt
+                data32 padZ padZAt
+                sub toPadX padX posX
+                sub toPadZ padZ posZ
+                mul px2 toPadX toPadX
+                mul pz2 toPadZ toPadZ
+                add padSq px2 pz2
+                lt nearPad padSq 6724
+                lt low y 20
+                and touchPad low nearPad
+                if touchPad
+                    set 15 1
+                end
+                shl cooldownOff pick 2
+                add cooldownAt cooldownOff 64
+                load32 unavailable cooldownAt
+                eq ready unavailable 0
+                load32 hp pHp
+                lt injured hp health
+                and allowed ready injured
+                if allowed
+                    add medAt medkits pickOff
+                    add medZAt medAt 4
+                    data32 medX medAt
+                    data32 medZ medZAt
+                    sub toMedX medX posX
+                    sub toMedZ medZ posZ
+                    mul medX2 toMedX toMedX
+                    mul medZ2 toMedZ toMedZ
+                    add medSq medX2 medZ2
+                    lt nearMed medSq 10000
+                    lt lowEnough y 125
+                    and med lowEnough nearMed
+                    if med
+                        add boosted hp 45
+                        min recovered health boosted
+                        store32 pHp recovered
+                        store32 cooldownAt 600
+                        load32 heals pHeal
+                        add tookMed heals 1
+                        store32 pHeal tookMed
+                    end
+                end
+                add pickN pick 1
+                set 14 pickN
+                lt anotherItem pickN medCount
+            again anotherItem
+            get onPad 15
+            and launch grounded onPad
+            and jumpBit input 4
+            ne jumping jumpBit 0
+            and jump jumping grounded
+            or rise jump launch
+            if rise
+                load32 jumped pJumps
+                add jumpedN jumped 1
+                store32 pJumps jumpedN
+                store32 pBounce launch
+            end
+            ; Vertical velocity is in 1/64 cm per tick.
+            select impulse launch 1390 813
+            select startV rise impulse vy
+            sub gravity startV 38
+            max fall gravity -1600
+            add rounded fall 32
+            sar stepY rounded 6
+            add proposed y stepY
+            max land proposed floorY
+            eq onFloor land floorY
+            select endV onFloor 0 fall
+            store32 pY land
+            store32 pVy endV
+            store32 pGrounded onFloor
+        end
+
+        ; Save a hit volume per player. Dead and protected slots are
+        ; filtered just before testing each ray.
+        load32 tx pX
+        load32 ty pY
+        load32 tz pZ
+        add index pid solids
+        mul where index 24
+        add bounds boxCache where
+        add by0 bounds 4
+        add bz0 bounds 8
+        add bx1 bounds 12
+        add by1 bounds 16
+        add bz1 bounds 20
+        sub tx0 tx 34
+        sub tz0 tz 34
+        add tx1 tx 34
+        add ty1 ty 187
+        add tz1 tz 34
+        store32 bounds tx0
+        store32 by0 ty
+        store32 bz0 tz0
+        store32 bx1 tx1
+        store32 by1 ty1
+        store32 bz1 tz1
+    end
+    add pidNext pid 1
+    set 3 pidNext
+    lt morePlayers pidNext capacity
+again morePlayers
+
+; Phase two. Weapon rules, nearest ray intersection and damage.
+if active
+    set 16 0
+    loop
+        get shooter 16
+        mul which shooter stride
+        add attacker players which
+        load32 kind attacker
+        add aliveAt attacker 28
+        load32 attackerHp aliveAt
+        lt participating 0 kind
+        lt canShoot 0 attackerHp
+        and capable participating canShoot
+        load32 closed 12
+        eq stillOpen closed 0
+        and acts capable stillOpen
+        if acts
+            add wX attacker 4
+            add wY attacker 8
+            add wZ attacker 12
+            add wHp attacker 28
+            add wProtect attacker 32
+            add wKills attacker 40
+            add wGun attacker 48
+            add wClip attacker 52
+            add wSpare attacker 56
+            add wCooldown attacker 60
+            add wReload attacker 64
+            add wStreak attacker 72
+            add wShots attacker 80
+            add wImpactx attacker 84
+            add wImpacty attacker 88
+            add wImpactz attacker 92
+            add wVictim attacker 96
+            add wCritical attacker 100
+            add wDealt attacker 120
+            add wRayx attacker 144
+            add wRayy attacker 148
+            add wRayz attacker 152
+            add wInput attacker 156
+            add wSwitch attacker 160
+            add wReserved attacker 180
+            load32 oldGun wGun
+            load32 request wSwitch
+            sub wanted request 1
+            ult weaponOK wanted 2
+            ne different wanted oldGun
+            and swapping different weaponOK
+            select gun swapping wanted oldGun
+            store32 wGun gun
+            store32 wSwitch 0
+            load32 oldLoad wReload
+            load32 oldWait wCooldown
+            sub nextLoad oldLoad 1
+            sub nextWait oldWait 1
+            max loadTime nextLoad 0
+            max coolTime nextWait 0
+            select loading swapping 0 loadTime
+            select cooldown swapping 16 coolTime
+            store32 wReload loading
+            store32 wCooldown cooldown
+            select ammoAt gun wSpare wClip
+            select maxAmmo gun lanceSize rifleSize
+            eq lastLoad oldLoad 1
+            eq noSwap swapping 0
+            and complete lastLoad noSwap
+            if complete
+                store32 ammoAt maxAmmo
+            end
+            load32 ammo ammoAt
+            load32 cmd wInput
+            and reloadKey cmd 16
+            lt notFull ammo maxAmmo
+            eq out ammo 0
+            ne manual reloadKey 0
+            or refill out manual
+            eq loaded loading 0
+            and needsMag refill notFull
+            and startLoad needsMag loaded
+            if startLoad
+                select ticks gun lanceLoad rifleLoad
+                store32 wReload ticks
+            end
+            and trigger cmd 1
+            or busyTicks cooldown loading
+            or blocked busyTicks startLoad
+            eq allowedShot blocked 0
+            and fire trigger allowedShot
+            if fire
+                store32 wProtect 0
+                select interval gun lanceDelay rifleDelay
+                store32 wCooldown interval
+                sub after ammo 1
+                store32 ammoAt after
+                load32 serial wShots
+                add shot serial 1
+                store32 wShots shot
+                store32 wReserved gun
+                load32 originX wX
+                load32 height wY
+                add originY height eye
+                load32 originZ wZ
+                load32 dirX wRayx
+                load32 dirY wRayy
+                load32 dirZ wRayz
+                ; Limit a downward ray to the ground so the visible impact
+                ; lands where it should, even without a solid or player hit.
+                lt downward dirY 0
+                sub dropRate 0 dirY
+                shl fallDistance originY 12
+                div floorHit fallDistance dropRate
+                min clippedRange floorHit 6600
+                select maxRange downward clippedRange 6600
+                set 17 maxRange
+                set 18 0
+                set 19 0
+                add obstacles solids capacity
+                loop
+                    get volume 19
+                    lt worldBox volume solids
+                    eq playerBox worldBox 0
+                    sub who volume solids
+                    mul targetOffset who stride
+                    add target players targetOffset
+                    set 20 worldBox
+                    if playerBox
+                        load32 joined target
+                        add lifeAt target 28
+                        add protectedAt target 32
+                        load32 lifeLeft lifeAt
+                        load32 protected protectedAt
+                        eq vulnerable protected 0
+                        lt standing 0 lifeLeft
+                        ne opponent who shooter
+                        ne inGame joined 0
+                        and validPlayer opponent inGame
+                        and exposed vulnerable standing
+                        and eligible validPlayer exposed
+                        set 20 eligible
+                    end
+                    get consider 20
+                    if consider
+                        mul delta volume 24
+                        add obstacle boxCache delta
+                        ; Intersect ray with each slab. Distances are positive
+                        ; centimetres, direction components are signed Q12.
+                        add minAtX obstacle 0
+                        add maxAtX obstacle 12
+                        load32 minX minAtX
+                        load32 maxX maxAtX
+                        lt revX dirX 0
+                        sub flipX 0 dirX
+                        max absX flipX dirX
+                        sub inPosX minX originX
+                        sub inNegX originX maxX
+                        sub outPosX maxX originX
+                        sub outNegX originX minX
+                        select nearX revX inNegX inPosX
+                        select farX revX outNegX outPosX
+                        max beginX 0 nearX
+                        shl enterX beginX 12
+                        shl exitX farX 12
+                        div tMinX enterX absX
+                        div tMaxX exitX absX
+                        select parallelX beginX 9999 0
+                        select slabInX absX tMinX parallelX
+                        select leaveX absX tMaxX 9999
+                        lt negativeX farX 0
+                        select slabOutX negativeX -1 leaveX
+                        add minAtY obstacle 4
+                        add maxAtY obstacle 16
+                        load32 minY minAtY
+                        load32 maxY maxAtY
+                        lt revY dirY 0
+                        sub flipY 0 dirY
+                        max absY flipY dirY
+                        sub inPosY minY originY
+                        sub inNegY originY maxY
+                        sub outPosY maxY originY
+                        sub outNegY originY minY
+                        select nearY revY inNegY inPosY
+                        select farY revY outNegY outPosY
+                        max beginY 0 nearY
+                        shl enterY beginY 12
+                        shl exitY farY 12
+                        div tMinY enterY absY
+                        div tMaxY exitY absY
+                        select parallelY beginY 9999 0
+                        select slabInY absY tMinY parallelY
+                        select leaveY absY tMaxY 9999
+                        lt negativeY farY 0
+                        select slabOutY negativeY -1 leaveY
+                        add minAtZ obstacle 8
+                        add maxAtZ obstacle 20
+                        load32 minZ minAtZ
+                        load32 maxZ maxAtZ
+                        lt revZ dirZ 0
+                        sub flipZ 0 dirZ
+                        max absZ flipZ dirZ
+                        sub inPosZ minZ originZ
+                        sub inNegZ originZ maxZ
+                        sub outPosZ maxZ originZ
+                        sub outNegZ originZ minZ
+                        select nearZ revZ inNegZ inPosZ
+                        select farZ revZ outNegZ outPosZ
+                        max beginZ 0 nearZ
+                        shl enterZ beginZ 12
+                        shl exitZ farZ 12
+                        div tMinZ enterZ absZ
+                        div tMaxZ exitZ absZ
+                        select parallelZ beginZ 9999 0
+                        select slabInZ absZ tMinZ parallelZ
+                        select leaveZ absZ tMaxZ 9999
+                        lt negativeZ farZ 0
+                        select slabOutZ negativeZ -1 leaveZ
+                        max enterXY slabInX slabInY
+                        max entry enterXY slabInZ
+                        min exitXY slabOutX slabOutY
+                        min exit exitXY slabOutZ
+                        lt noHit exit entry
+                        eq touches noHit 0
+                        get prevDistance 17
+                        lt closer entry prevDistance
+                        and replace touches closer
+                        if replace
+                            set 17 entry
+                            add oneBased who 1
+                            select struck playerBox oneBased 0
+                            set 18 struck
+                        end
+                    end
+                    add volumeNext volume 1
+                    set 19 volumeNext
+                    lt moreVolumes volumeNext obstacles
+                again moreVolumes
+                get rayLength 17
+                get hit 18
+                mul xScaled dirX rayLength
+                mul yScaled dirY rayLength
+                mul zScaled dirZ rayLength
+                sar xDiff xScaled 12
+                sar yDiff yScaled 12
+                sar zDiff zScaled 12
+                add endX originX xDiff
+                add endY originY yDiff
+                add endZ originZ zDiff
+                store32 wImpactx endX
+                store32 wImpacty endY
+                store32 wImpactz endZ
+                store32 wVictim hit
+                store32 wCritical 0
+                store32 wDealt 0
+                if hit
+                    sub victim hit 1
+                    mul distance victim stride
+                    add recipient players distance
+                    add feetAt recipient 8
+                    add hpAt recipient 28
+                    add deadAt recipient 36
+                    add deathsAt recipient 44
+                    add byAt recipient 76
+                    add woundsAt recipient 104
+                    add regenAt recipient 168
+                    add hurtByAt recipient 176
+                    load32 feet feetAt
+                    load32 priorHp hpAt
+                    sub whereHit endY feet
+                    lt head 145 whereHit
+                    select regular gun lanceDamage rifleDamage
+                    select bonus gun lanceCrit rifleCrit
+                    select damage head bonus regular
+                    min taken priorHp damage
+                    sub nowHp priorHp taken
+                    store32 hpAt nowHp
+                    store32 wDealt taken
+                    store32 regenAt 240
+                    load32 wounds woundsAt
+                    add wound wounds 1
+                    store32 woundsAt wound
+                    add killer shooter 1
+                    store32 hurtByAt killer
+                    eq lethal nowHp 0
+                    shl killBit lethal 1
+                    or result head killBit
+                    store32 wCritical result
+                    if lethal
+                        store32 deadAt redeploy
+                        store32 byAt killer
+                        load32 loses deathsAt
+                        add deaths loses 1
+                        store32 deathsAt deaths
+                        load32 frags wKills
+                        add kills frags 1
+                        store32 wKills kills
+                        load32 chain wStreak
+                        add streak chain 1
+                        store32 wStreak streak
+                        load32 attackerLife wHp
+                        add reward attackerLife 20
+                        min refreshed health reward
+                        store32 wHp refreshed
+                        eq victory kills goal
+                        if victory
+                            store32 12 killer
+                        end
+                    end
+                end
+            end
+        end
+        add shooterNext shooter 1
+        set 16 shooterNext
+        lt nextShooter shooterNext capacity
+    again nextShooter
+
+    ; On timeout, rank by eliminations then fewer deaths. Equal scores draw.
+    load32 timer 4
+    load32 winner 12
+    or ongoing timer winner
+    eq timeout ongoing 0
+    if timeout
+        set 21 0
+        set 22 -100000
+        set 23 7
+        loop
+            get rankId 21
+            mul rankShift rankId stride
+            add rankAt players rankShift
+            load32 slot rankAt
+            if slot
+                add fragsAt rankAt 40
+                add lossesAt rankAt 44
+                load32 points fragsAt
+                load32 losses lossesAt
+                shl main points 12
+                sub merit main losses
+                get high 22
+                eq tied merit high
+                if tied
+                    set 23 7
+                end
+                lt better high merit
+                if better
+                    add rankOne rankId 1
+                    set 23 rankOne
+                    set 22 merit
+                end
+            end
+            add rankNext rankId 1
+            set 21 rankNext
+            lt checkRank rankNext capacity
+        again checkRank
+        get champion 23
+        store32 12 champion
+    end
+end
+
+set 24 0
+loop
+    get address 24
+    load32 word address
+    out32 address word
+    add offset address 4
+    set 24 offset
+    lt emitting offset packet
+again emitting
+finish packet
